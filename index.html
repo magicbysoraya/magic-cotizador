@@ -640,7 +640,9 @@ function tick(ok){return ok?{canvas:[{type:'polyline',lineWidth:1.3,lineColor:PC
   :{canvas:[{type:'line',x1:1,y1:2,x2:7,y2:8,lineWidth:1.2,lineColor:PC.red},{type:'line',x1:7,y1:2,x2:1,y2:8,lineWidth:1.2,lineColor:PC.red}],width:13,margin:[0,2,0,0]}}
 function bulletList(arr,ok){return{stack:arr.map(t=>({columns:[tick(ok),{text:t,fontSize:8.8,width:'*'}],margin:[0,0,0,4.5]}))}}
 
+const filled=it=>Object.entries(it).some(([k,v])=>!['id','priceMode','kind'].includes(k)&&has(v));
 async function buildDoc(q){
+  q={...q};for(const k of Object.keys(SECTIONS))q[k]=(q[k]||[]).filter(filled);
   const s=S.settings,c=calc(q),cur=q.currency,cl=clientOf(q),nights=daysBetween(q.startDate,q.endDate);
   let n=0;const N=()=>String(++n).padStart(2,'0');
   const logoPng=s.logo?s.logo:ASSETS.logoH;
@@ -760,6 +762,9 @@ async function buildDoc(q){
     contact.length?{text:contact.join('   ·   '),fontSize:8,color:PC.muted,alignment:'center',margin:[0,4,0,0]}:null,
     has(s.address)||has(s.license)?{text:[s.address,s.license].filter(has).join('  ·  '),fontSize:7.5,color:PC.muted,alignment:'center',margin:[0,2,0,0]}:null].filter(Boolean)});
 
+  // Mantener cada título junto a su primera ficha (evita títulos sueltos al final de página)
+  for(let i=content.length-2;i>=0;i--){const a=content[i],b=content[i+1];
+    if(a&&a.headlineLevel===1&&b&&(b.unbreakable||b.columns)){content.splice(i,2,{unbreakable:true,stack:[a,b]})}}
   return{pageSize:'A4',pageMargins:[MX,66,MX,58],
     info:{title:`${q.ref} · ${q.title}`,author:s.agencyName,subject:'Propuesta de viaje'},
     defaultStyle:{font:'Sans',fontSize:9.3,lineHeight:1.3,color:PC.ink},
@@ -773,7 +778,7 @@ async function buildDoc(q){
     header:(page)=>page===1?null:{margin:[MX,24,MX,0],columns:[{image:ASSETS.mono,fit:[44,22],width:60},{text:`${q.ref}  ·  ${q.title||''}`,alignment:'right',fontSize:7,color:PC.muted,margin:[0,7,0,0]}]},
     footer:(page,count)=>page===1?null:{margin:[MX,16,MX,0],stack:[{canvas:[{type:'line',x1:0,y1:0,x2:CW,y2:0,lineWidth:.5,lineColor:PC.goldL}]},
       {columns:[{text:[s.agencyName,s.tagline].filter(has).join(' · ').toUpperCase(),font:'Caps',fontSize:6.6,color:PC.gold,characterSpacing:1.2},{text:`${page} / ${count}`,alignment:'right',fontSize:7.5,color:PC.muted}],margin:[0,6,0,0]}]},
-    pageBreakBefore:(node,following)=>node.headlineLevel===1&&following.length===0,
+    
     content};
 }
 async function makePDF(q){
