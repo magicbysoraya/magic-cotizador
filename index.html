@@ -82,6 +82,16 @@ h1.pt{font-family:var(--serif);font-weight:600;font-size:34px;margin:0;color:var
 .qc .ph{height:128px;background:linear-gradient(135deg,var(--bur),#a5465f 60%,var(--gold));position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .qc .ph img.cv{width:100%;height:100%;object-fit:cover;display:block}
 .qc .ph img.mono{height:54px;opacity:.9;filter:brightness(0) invert(1)}
+.nb{margin-left:auto;background:var(--gold);color:#fff;border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:700;line-height:18px}
+.nav a.on .nb{background:#fff;color:var(--bur)}
+.req .rpill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;margin-left:6px;vertical-align:2px}
+.r-nueva{background:#F6EBD6;color:#8A6424}.r-cotizada{background:#E2F1E6;color:#23874b}.r-archivada{background:#eee;color:#666}
+.rfacts,.rcontact{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 0;font-size:13.5px}
+.rcontact a{color:var(--bur);text-decoration:none;font-weight:600}
+.rans{margin-top:12px}.rans summary,.rarch summary{cursor:pointer;color:var(--bur);font-weight:600;font-size:13.5px}
+.ra{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px;white-space:pre-wrap}.ra .rq{color:var(--muted);font-size:12px;margin-bottom:2px}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.rarch{margin-top:18px}.rarch>summary{margin-bottom:12px}
 .badge{position:absolute;left:12px;bottom:9px;background:#fff;border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:700}
 .st-borrador{color:#444}.st-enviada{color:#1f6fb2}.st-aceptada{color:#23874b}.st-rechazada{color:#b3261e}
 .qc .bd{padding:14px 16px;flex:1;cursor:pointer}
@@ -256,6 +266,8 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 
 /* ================= Iconos ================= */
 const I={
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+ refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
  doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
@@ -293,7 +305,7 @@ const DB={
 /* ================= Configuración y catálogos Disney ================= */
 const DEFAULT_SETTINGS={
   agencyName:'Magic by Soraya', tagline:'Viajes a destinos Disney', logo:'', coverStyle:'marco',
-  phone:'', email:'', web:'', instagram:'', address:'', license:'',
+  phone:'', email:'', web:'', instagram:'', address:'', license:'', formsUrl:'', formsKey:'',
   refPrefix:'MS', counters:{}, defaultCurrency:'EUR', validityDays:15,
   defaultIncludes:'Asesoramiento personalizado y planificación de vuestro viaje mágico\nAsistencia antes y durante el viaje\nDocumentación de viaje y guía práctica de los parques',
   defaultExcludes:'Comidas y bebidas no especificadas\nLightning Lane / Premier Access, salvo que se indique\nFotografías PhotoPass, salvo que se indique\nPropinas y gastos personales\nCualquier servicio no indicado en «El precio incluye»',
@@ -310,6 +322,7 @@ const DESTS={
   tdr:{l:'Tokyo Disney Resort',cur:'JPY',parks:['Tokyo Disneyland','Tokyo DisneySea','Ikspiari']},
   hkdl:{l:'Hong Kong Disneyland',cur:'HKD',parks:['Hong Kong Disneyland']},
   shdr:{l:'Shanghai Disney Resort',cur:'CNY',parks:['Shanghai Disneyland','Disneytown']},
+  uor:{l:'Universal Orlando Resort',cur:'USD',parks:['Universal Studios Florida','Islands of Adventure','Epic Universe','Volcano Bay','Universal CityWalk','Día de piscina / descanso']},
   dcl:{l:'Crucero Disney Cruise Line',cur:'USD',parks:['Día de navegación','Escala','Isla privada de Disney','Embarque','Desembarque']},
   aulani:{l:'Aulani · Hawái',cur:'USD',parks:['Día de resort','Excursión']},
   otro:{l:'Otro destino',cur:'',parks:[]},
@@ -327,7 +340,7 @@ function newQuote(){
     includes:s.defaultIncludes||'',excludes:s.defaultExcludes||'',
     pricing:{...newQuoteShape().pricing,payment:s.defaultPayment||'',conditions:s.defaultConditions||''}};
 }
-function newQuoteShape(){return{status:'borrador',supplierRef:'',title:'',dest:'',destination:'',occasion:'',clientId:'',startDate:'',endDate:'',adults:2,children:0,childAges:'',validUntil:'',currency:'EUR',summary:'',cover:'',map:'',
+function newQuoteShape(){return{status:'borrador',supplierRef:'',internalNotes:'',requestId:'',title:'',dest:'',destination:'',occasion:'',clientId:'',startDate:'',endDate:'',adults:2,children:0,childAges:'',validUntil:'',currency:'EUR',summary:'',cover:'',map:'',
   days:[],flights:[],hotels:[],tickets:[],dining:[],packages:[],cars:[],activities:[],others:[],includes:'',excludes:'',
   pricing:{feeType:'amount',fee:0,discount:0,manualTotal:'',showBreakdown:true,showItemPrices:false,showPerPerson:true,payment:'',conditions:''}}}
 function migrate(q){const b=newQuoteShape();for(const k in b)if(q[k]==null)q[k]=clone(b[k]);for(const k in b.pricing)if(q.pricing[k]==null)q.pricing[k]=b.pricing[k];return q}
@@ -495,8 +508,9 @@ function route(){const p=location.hash.replace(/^#\/?/,'').split('/');return{vie
 function renderChrome(){
   $('#brand').innerHTML=`<img src="${LOGO()}" alt="${esc(S.settings.agencyName)}">`;
   const r=route(),v=r.view==='q'?'list':r.view;
-  $('#nav').innerHTML=[['list','doc','Cotizaciones'],['clients','users','Clientes'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span></a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.5`;
+  const nb=reqNew();
+  $('#nav').innerHTML=[['list','doc','Cotizaciones'],['requests','inbox','Solicitudes'],['clients','users','Clientes'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}</a>`).join('');
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.6`;
 }
 async function render(){
   const r=route();
@@ -509,6 +523,7 @@ async function render(){
     if(r.tab==='preview')showPreview();
   }else if(r.view==='clients')m.innerHTML=viewClients();
   else if(r.view==='settings')m.innerHTML=viewSettings();
+  else if(r.view==='requests'){m.innerHTML=viewRequests();if(!REQ.loading&&S.settings.formsUrl&&(!REQ.fetchedAt||Date.now()-new Date(REQ.fetchedAt)>120000))reqFetch(true)}
   else m.innerHTML=viewList();
   updateLive();
 }
@@ -587,6 +602,7 @@ function tabGeneral(q){
     ${F({l:'Válido hasta',t:'date',w:6},'validUntil',q.validUntil)}
     ${F({l:'Moneda',t:'select',w:6,o:CURRENCIES},'currency',q.currency)}
     ${F({l:'Localizador del proveedor (uso interno, no sale en el PDF)',w:12,ph:'Ej.: Iberotours 604706102'},'supplierRef',q.supplierRef)}
+    ${F({l:'Notas internas (solo para ti, no salen en el PDF)',t:'textarea',w:12,rows:q.internalNotes?8:3,ph:'Peticiones del cliente, ideas, recordatorios…'},'internalNotes',q.internalNotes)}
   </div></div>
   <div class="card" style="margin-bottom:18px"><div class="grid">${F({l:'Resumen del viaje (aparece al inicio del PDF; deja una línea en blanco entre párrafos)',t:'textarea',rows:7,ph:'Os espera un viaje lleno de magia…'},'summary',q.summary)}</div></div>
   <div class="two">
@@ -659,6 +675,7 @@ function viewSettings(){
     ${F({l:'El precio incluye',t:'textarea',w:6,rows:6},'defaultIncludes',s.defaultIncludes)}${F({l:'El precio no incluye',t:'textarea',w:6,rows:6},'defaultExcludes',s.defaultExcludes)}
     ${F({l:'Forma de pago',t:'textarea',w:6,rows:4},'defaultPayment',s.defaultPayment)}${F({l:'Condiciones',t:'textarea',w:6,rows:4},'defaultConditions',s.defaultConditions)}
   </div></div></div>
+  ${reqSettingsCard()}
   <div class="card"><h3>Copia de seguridad y paso de datos entre dispositivos</h3><p class="muted" style="margin:0 0 14px;line-height:1.55">Los datos se guardan solo en este dispositivo. Para pasarlos del Mac al iPad o al iPhone (o al revés), guarda una copia en iCloud Drive y restáurala en el otro dispositivo.</p>
     <button class="btn" data-act="export">${ic('save')}Guardar copia de seguridad</button> <button class="btn" data-act="import">${ic('upload')}Restaurar copia…</button></div>`;
 }
@@ -940,6 +957,13 @@ main.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,q=S.cur,sec=b.dataset.sec,i=+b.dataset.i;
   switch(a){
+    case'reqrefresh':reqFetch(false);break;
+    case'reqcreate':{const it=REQ.items.find(x=>x.id===b.dataset.id);if(it)await reqCreate(it);break}
+    case'reqopen':{if(S.quotes.find(x=>x.id===b.dataset.id))go(`#/q/${b.dataset.id}/general`);else toast('Esa cotización ya no existe');break}
+    case'reqstate':{const id=b.dataset.id,cur=REQ.state[id]||{};if(b.dataset.st)REQ.state[id]={...cur,st:b.dataset.st};else REQ.state[id]=cur.quoteId?{...cur,st:'cotizada'}:{};reqShowArch=!b.dataset.st;await reqSave();render();break}
+    case'genkey':{if(S.settings.formsKey&&!confirm('¿Generar una clave nueva? Tendrás que volver a copiar el código en Google.'))return;S.settings.formsKey=reqGenKey();saveSettings();render();toast('Clave generada. Ahora pulsa «Copiar código para Google»',4000);break}
+    case'copyscript':{if(!S.settings.formsKey){toast('Primero pulsa «Generar clave»');break}try{await navigator.clipboard.writeText(reqScript(S.settings.formsKey));toast('Código copiado ✨ Pégalo en Google Apps Script',4000)}catch(err){toast('No se pudo copiar. Abre «Ver el código» y cópialo a mano',4000)}break}
+    case'testforms':{if(!S.settings.formsKey||!S.settings.formsUrl){toast('Falta la clave o la dirección');break}const t=toastBusy('Probando conexión…');const ok=await reqFetch(true);t.remove();toast(ok?`¡Conectado! ✨ ${REQ.items.length} solicitud(es) encontrada(s)`:REQ.error,5000);break}
     case'newquote':{const nq=newQuote();S.quotes.push(nq);await DB.put('quotes',clone(nq));go(`#/q/${nq.id}/general`);break}
     case'dupq':{const src=S.quotes.find(x=>x.id===b.dataset.id);const nq=newQuote();const c=clone(src);Object.assign(c,{id:nq.id,ref:nq.ref,createdAt:nq.createdAt,updatedAt:Date.now(),status:'borrador',title:src.title+' (copia)'});
       Object.keys(SECTIONS).forEach(k=>(c[k]||[]).forEach(it=>it.id=uid()));S.quotes.push(c);await DB.put('quotes',clone(c));render();toast('Cotización duplicada');break}
@@ -1184,14 +1208,175 @@ function quoteFromIberotours(r){
   return{q,client};
 }
 
+/* ================= Solicitudes desde los formularios de Google =================
+   La app consulta un "buzón" (Google Apps Script publicado como aplicación web) que lee
+   las hojas de respuestas de los formularios. La URL y la clave se guardan solo en este
+   dispositivo (Ajustes), nunca en el código publicado. */
+const REQ={items:[],fetchedAt:'',state:{},loading:false,error:''};
+async function reqLoad(){const r=await DB.get('meta','requests');if(r)Object.assign(REQ,{items:r.value.items||[],fetchedAt:r.value.fetchedAt||'',state:r.value.state||{}})}
+function reqSave(){return DB.put('meta',{key:'requests',value:{items:REQ.items,fetchedAt:REQ.fetchedAt,state:REQ.state}})}
+const reqSt=it=>REQ.state[it.id]?.st||'nueva';
+const reqNew=()=>REQ.items.filter(it=>reqSt(it)==='nueva').length;
+
+/* ---------- Lectura de las respuestas ---------- */
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function reqDest(name){const n=String(name||'').toLowerCase();
+  if(/universal/.test(n))return'uor';if(/crucero|cruise/.test(n))return'dcl';if(/par[ií]s/.test(n))return'dlp';if(/world|wdw|orlando/.test(n))return'wdw';
+  if(/california|anaheim/.test(n))return'dlr';return'otro'}
+function reqCount(t,dflt){t=String(t||'').toLowerCase().trim();
+  if(!t)return{n:dflt||0,ages:[]};if(/^(no\b|ninguno|ninguna|0\b|-)/.test(t))return{n:0,ages:[]};
+  const nums=(t.match(/\d+/g)||[]).map(Number);let n=null,ages=[];
+  if(/a[nñ]o|edad|mes/.test(t)){if(nums.length>=2&&nums[0]===nums.length-1){n=nums[0];ages=nums.slice(1)}else{ages=nums;n=nums.length}}
+  else if(nums.length)n=nums[0];
+  if(n==null){const W={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8};for(const[w,v]of Object.entries(W))if(new RegExp('\\b'+w+'\\b').test(t)){n=v;break}}
+  if(n==null)n=/^s[ií]\b/.test(t)?1:(dflt||0);
+  return{n,ages:ages.filter(a=>a<18)}}
+function reqDates(t,hint){t=String(t||'');const out=[];
+  t.replace(/(\d{4})-(\d{2})-(\d{2})/g,(m,y,mo,d)=>{out.push(`${y}-${mo}-${d}`)});
+  if(!out.length)t.replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g,(m,d,mo,y)=>{y=y.length===2?'20'+y:y;out.push(`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`)});
+  if(!out.length){const low=t.toLowerCase(),mre=MESES.join('|');const yr0=(low.match(/\b(20\d\d)\b/)||[])[1]||(String(hint||'').match(/\b(20\d\d)\b/)||[])[1];let yr=yr0||String(new Date().getFullYear());
+    const r=low.match(new RegExp(`(\\d{1,2})\\s*(?:de\\s*(${mre}))?\\s*(?:al|a|-|hasta(?: el)?)\\s*(\\d{1,2})\\s*de\\s*(${mre})`));
+    if(r){const m2=MESES.indexOf(r[4])+1,m1=r[2]?MESES.indexOf(r[2])+1:m2;out.push(`${yr}-${String(m1).padStart(2,'0')}-${r[1].padStart(2,'0')}`,`${yr}-${String(m2).padStart(2,'0')}-${r[3].padStart(2,'0')}`)}
+    else{const s=low.match(new RegExp(`(\\d{1,2})\\s*de\\s*(${mre})`));if(s)out.push(`${yr}-${String(MESES.indexOf(s[2])+1).padStart(2,'0')}-${s[1].padStart(2,'0')}`)}
+    if(!yr0&&out.length&&new Date(out[0])<new Date(isoD(new Date()))){const n=String(+yr+1);out.forEach((d,i)=>out[i]=n+d.slice(4))}}
+  if(out[1]&&out[1]<out[0])out[1]=String(+out[1].slice(0,4)+1)+out[1].slice(4);
+  return out.filter(d=>!isNaN(new Date(d)))}
+function reqNorm(sheet){
+  const H=(sheet.cabeceras||[]).map(h=>String(h||'').trim());
+  const idx=re=>H.findIndex(h=>re.test(h));
+  const iTs=idx(/timestamp|marca temporal/i),iEst=idx(/^estado/i);
+  const dest=reqDest(sheet.nombre+' '+(sheet.hoja||''));
+  return(sheet.filas||[]).map(f=>{
+    const v=f.v||[],g=i=>i>=0?String(v[i]??'').trim():'';
+    const pick=(re,ex)=>{const i=H.findIndex((h,k)=>k!==iTs&&k!==iEst&&re.test(h)&&!(ex&&ex.test(h)));return g(i)};
+    const answers=H.map((h,i)=>[h.replace(/[.:]\s*$/,''),g(i)]).filter(([h,a],i)=>a&&i!==iTs&&i!==iEst&&!/^column \d+$/i.test(h));
+    return{id:`${sheet.id}|${sheet.hoja}|${g(iTs)||f.fila}`,dest,form:String(sheet.nombre||'').replace(/^magic by soraya\s*\|\s*/i,'').replace(/\s*\((responses|respuestas)\)\s*$/i,''),
+      ts:g(iTs),sheetState:g(iEst),row:f.fila,answers,
+      name:pick(/^nombre|nombre y apellidos|tu nombre/i),email:pick(/correo|e-?mail/i),phone:pick(/tel[eé]fono|m[oó]vil|whats/i),
+      when:pick(/cu[aá]ndo/i),dates:pick(/fecha/i),adults:pick(/adulto/i),kids:pick(/niñ|nin[oa]s?\b/i,/beb/i),babies:pick(/beb[eé]/i),
+      hotel:pick(/hotel|categor[ií]a|camarote|cabina/i),meals:pick(/comidas/i),extras:pick(/experiencia|servicios adicionales|extras/i),
+      about:pick(/ayudarte|ocasi[oó]n|celebr|motivo/i),notes:pick(/algo m[aá]s|comentario|observaci/i)}})}
+async function reqFetch(silent){
+  const s=S.settings;if(!s.formsUrl||!s.formsKey){if(!silent)toast('Primero conecta tus formularios en Ajustes',4000);return false}
+  REQ.loading=true;REQ.error='';if(route().view==='requests')render();
+  try{const u=s.formsUrl.trim()+(s.formsUrl.includes('?')?'&':'?')+'k='+encodeURIComponent(s.formsKey.trim())+'&t='+Date.now();
+    const r=await fetch(u,{cache:'no-store'});const d=await r.json();
+    if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Respuesta no válida del buzón');
+    const items=[];(d.hojas||[]).forEach(h=>items.push(...reqNorm(h)));
+    items.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+    REQ.items=items;REQ.fetchedAt=new Date().toISOString();await reqSave();REQ.loading=false;renderChrome();
+    if(route().view==='requests')render();if(!silent)toast(reqNew()?`${reqNew()} solicitud(es) nueva(s) ✨`:'Solicitudes al día');return true}
+  catch(err){REQ.loading=false;REQ.error=err.message&&!/fetch|load|network|json/i.test(err.message)?err.message:'No se pudo conectar con el buzón de Google. Revisa la conexión a Internet y la URL.';
+    if(route().view==='requests')render();if(!silent)toast(REQ.error,5000);return false}}
+
+/* ---------- Crear la cotización ---------- */
+const DEST_TITLE={dlp:'La magia de Disneyland Paris',wdw:'La magia de Walt Disney World',uor:'Aventura en Universal Orlando',dcl:'La magia de un crucero Disney',dlr:'La magia de Disneyland California'};
+async function reqCreate(it){
+  const q=newQuote(),dd=DESTS[it.dest]||DESTS.otro;
+  const ad=reqCount(it.adults,2),ki=reqCount(it.kids),ba=reqCount(it.babies);
+  const ages=[...ki.ages,...ba.ages.length?ba.ages:Array(ba.n).fill(0).map(()=>'bebé')];
+  const dts=reqDates(it.dates,it.when);
+  const occ=OCCASIONS.find(o=>o&&new RegExp(o.split(' ')[0],'i').test(it.about+' '+it.notes))||'';
+  Object.assign(q,{dest:it.dest in DESTS?it.dest:'otro',destination:it.dest==='otro'?it.form.replace(/^presupuesto\s*/i,''):dd.l.split(' · ')[0],
+    title:DEST_TITLE[it.dest]||'Viaje mágico',adults:ad.n||2,children:ki.n+ba.n,childAges:ages.join(', '),
+    startDate:dts[0]||'',endDate:dts[1]||'',occasion:occ,requestId:it.id,currency:dd.cur||q.currency});
+  q.internalNotes=[`Solicitud del formulario «${it.form}»${it.ts?' recibida el '+fD(it.ts.slice(0,10)):''}.`,'',...it.answers.map(([k,a])=>`• ${k}\n   ${a}`)].join('\n');
+  let cl=S.clients.find(c=>it.email&&c.email&&c.email.toLowerCase()===it.email.toLowerCase())||S.clients.find(c=>it.name&&c.name&&c.name.toLowerCase()===it.name.toLowerCase());
+  if(!cl){cl={id:uid(),name:it.name||'Cliente sin nombre',email:it.email,phone:it.phone,family:'',favs:'',notes:''};S.clients.push(cl)}
+  else{if(!cl.email&&it.email)cl.email=it.email;if(!cl.phone&&it.phone)cl.phone=it.phone}
+  await DB.put('clients',clone(cl));q.clientId=cl.id;
+  S.quotes.push(q);await DB.put('quotes',clone(q));
+  REQ.state[it.id]={st:'cotizada',quoteId:q.id};await reqSave();
+  go(`#/q/${q.id}/general`);toast('Cotización creada desde la solicitud ✨ Revisa las notas internas',5000)}
+
+/* ---------- Vista ---------- */
+let reqShowArch=false;
+function reqCard(it){
+  const st=reqSt(it),qid=REQ.state[it.id]?.quoteId,q=qid&&S.quotes.find(x=>x.id===qid);
+  const ad=reqCount(it.adults,0),ki=reqCount(it.kids),ba=reqCount(it.babies);
+  const who=[ad.n?`${ad.n} adulto${ad.n>1?'s':''}`:'',ki.n?`${ki.n} niño${ki.n>1?'s':''}`:'',ba.n?`${ba.n} bebé${ba.n>1?'s':''}`:''].filter(Boolean).join(' · ');
+  const dts=reqDates(it.dates,it.when);const when=dts.length?fD(dts[0])+(dts[1]?' – '+fD(dts[1]):''):it.when;
+  const tel=String(it.phone||'').replace(/[^\d+]/g,''),wa=tel.replace(/^\+/,'').replace(/^(?=[67]\d{8}$)/,'34');
+  return`<div class="card item req st-r-${st}">
+    <div class="item-h"><div class="item-t"><span class="cn">${esc(it.name||'Sin nombre')}</span> <span class="rpill r-${st}">${{nueva:'Nueva',cotizada:'Cotizada',archivada:'Archivada'}[st]}</span>
+      <div class="muted" style="font-weight:400;font-size:12.5px;margin-top:3px">${esc(it.form)}${it.ts?' · recibida el '+fD(it.ts.slice(0,10)):''}${it.sheetState?' · '+esc(it.sheetState):''}</div></div></div>
+    <div class="rfacts">${when?`<span>📅 ${esc(when)}</span>`:''}${who?`<span>👨‍👩‍👧 ${esc(who)}</span>`:''}${it.hotel?`<span>🏰 ${esc(it.hotel)}</span>`:''}${it.meals?`<span>🍽️ ${esc(it.meals)}</span>`:''}</div>
+    <div class="rcontact">${it.email?`<a href="mailto:${esc(it.email)}">✉️ ${esc(it.email)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">📞 ${esc(it.phone)}</a><a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}</div>
+    <details class="rans"><summary>Ver todas las respuestas</summary>${it.answers.map(([k,a])=>`<div class="ra"><div class="rq">${esc(k)}</div><div>${esc(a)}</div></div>`).join('')}</details>
+    <div class="rbtns">${q?`<button class="btn pri" data-act="reqopen" data-id="${esc(qid)}">${ic('doc')}Abrir cotización ${esc(q.ref)}</button>`:`<button class="btn pri" data-act="reqcreate" data-id="${esc(it.id)}">${ic('plus')}Crear cotización</button>`}
+      ${st==='archivada'?`<button class="btn" data-act="reqstate" data-st="" data-id="${esc(it.id)}">Recuperar</button>`:`<button class="btn" data-act="reqstate" data-st="archivada" data-id="${esc(it.id)}">Archivar</button>`}</div>
+  </div>`}
+function viewRequests(){
+  const s=S.settings,conf=s.formsUrl&&s.formsKey;
+  const act=REQ.items.filter(it=>reqSt(it)!=='archivada'),arch=REQ.items.filter(it=>reqSt(it)==='archivada');
+  return`<div class="top"><h1 class="pt">Solicitudes</h1><div class="sp"></div>
+    ${conf?`<button class="btn pri" data-act="reqrefresh" ${REQ.loading?'disabled':''}>${REQ.loading?'<span class="spin"></span>Comprobando…':ic('refresh')+'Buscar nuevas'}</button>`:''}</div>
+  ${!conf?`<div class="empty">Aquí aparecerán las peticiones de presupuesto que llegan desde los formularios de tu web.<br><br><a class="btn pri" href="#/settings">Conectar mis formularios</a></div>`:''}
+  ${REQ.error?`<div class="card" style="border-color:#e3b5b5;background:#fff6f6;margin-bottom:16px">${esc(REQ.error)}</div>`:''}
+  ${conf&&REQ.fetchedAt?`<p class="muted" style="margin:-6px 0 16px;font-size:12.5px">Última comprobación: ${new Date(REQ.fetchedAt).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
+  ${conf&&!act.length&&!REQ.loading?`<div class="empty">No hay solicitudes pendientes.</div>`:''}
+  ${act.map(reqCard).join('')}
+  ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
+
+/* ---------- Código para Google (Apps Script) ---------- */
+function reqScript(key){return`/* Magic by Soraya · Buzón de solicitudes para el Cotizador
+   Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
+   y se las entrega a la app solo si la clave coincide. No modifica nada. */
+const CLAVE = '${key}';
+const EMPIEZA_POR = 'Magic by Soraya | Presupuesto';
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (!CLAVE || p.k !== CLAVE) return salida({ ok: false, error: 'clave' });
+  const hojas = [];
+  const archivos = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains 'Presupuesto'");
+  while (archivos.hasNext()) {
+    const f = archivos.next();
+    if (f.getName().indexOf(EMPIEZA_POR) !== 0) continue;
+    const libro = SpreadsheetApp.open(f);
+    libro.getSheets().forEach(function (hoja) {
+      const v = hoja.getDataRange().getValues();
+      if (!v.length) return;
+      const cab = v[0].map(String);
+      if (!cab.some(function (h) { return /timestamp|marca temporal/i.test(h); })) return;
+      const filas = [];
+      for (let i = 1; i < v.length; i++) {
+        const llena = v[i].some(function (c, j) { return c !== '' && !/^estado/i.test(cab[j]) && !/timestamp|marca temporal/i.test(cab[j]); });
+        if (llena) filas.push({ fila: i + 1, v: v[i].map(texto) });
+      }
+      hojas.push({ id: libro.getId(), hoja: hoja.getName(), nombre: f.getName(), cabeceras: cab, filas: filas.slice(-300) });
+    });
+  }
+  return salida({ ok: true, hojas: hojas });
+}
+function texto(c) {
+  if (c instanceof Date) return Utilities.formatDate(c, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
+  return String(c);
+}
+function salida(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+`}
+function reqGenKey(){const a=new Uint8Array(18);crypto.getRandomValues(a);return'ms-'+[...a].map(b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('')}
+function reqSettingsCard(){const s=S.settings;
+  return`<div class="card" data-scope="settings" style="margin-bottom:18px"><h3>Solicitudes desde tus formularios de Google</h3>
+    <p class="muted" style="margin:0 0 14px;line-height:1.55">Conecta la app con las hojas de respuestas de tus formularios para recibir las peticiones de presupuesto en la sección <b>Solicitudes</b>. La clave y la dirección se guardan solo en este dispositivo.</p>
+    <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
+      <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
+      ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
+    <div style="margin-top:12px"><button class="btn pri" data-act="testforms">Probar conexión</button></div>
+    <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
+  </div>`}
+
 /* ================= Arranque ================= */
 (async function init(){
   try{await DB.open()}catch(e){document.body.innerHTML='<p style="padding:40px">No se pudo abrir el almacenamiento local de este navegador.</p>';return}
   const st=await DB.get('meta','settings');if(st)S.settings={...clone(DEFAULT_SETTINGS),...st.value};
-  S.quotes=(await DB.all('quotes')).map(migrate);S.clients=await DB.all('clients');
+  S.quotes=(await DB.all('quotes')).map(migrate);S.clients=await DB.all('clients');await reqLoad();
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
   render();
+  if(S.settings.formsUrl&&S.settings.formsKey&&navigator.onLine)reqFetch(true);
 })();
 </script>
 </body>
