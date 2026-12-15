@@ -84,6 +84,7 @@ h1.pt{font-family:var(--serif);font-weight:600;font-size:34px;margin:0;color:var
 .qc .ph img.mono{height:54px;opacity:.9;filter:brightness(0) invert(1)}
 .nb{margin-left:auto;background:var(--gold);color:#fff;border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:700;line-height:18px}
 .nav a.on .nb{background:#fff;color:var(--bur)}
+.req .rsheet{color:var(--bur);font-weight:600}
 .req .rpill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;margin-left:6px;vertical-align:2px}
 .r-nueva{background:#F6EBD6;color:#8A6424}.r-cotizada{background:#E2F1E6;color:#23874b}.r-archivada{background:#eee;color:#666}
 .rfacts,.rcontact{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 0;font-size:13.5px}
@@ -510,7 +511,7 @@ function renderChrome(){
   const r=route(),v=r.view==='q'?'list':r.view;
   const nb=reqNew();
   $('#nav').innerHTML=[['list','doc','Cotizaciones'],['requests','inbox','Solicitudes'],['clients','users','Clientes'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.6`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.7`;
 }
 async function render(){
   const r=route();
@@ -939,7 +940,7 @@ function onField(e){
   if(el.dataset.b==='name'&&el.closest('[data-scope^="client:"]')){const t=el.closest('.item').querySelector('.cn');if(t)t.textContent=v}
 }
 main.addEventListener('input',onField);
-main.addEventListener('change',e=>{onField(e);if(['currency','adults','children'].includes(e.target.dataset?.b)&&route().tab==='price')render()});
+main.addEventListener('change',e=>{onField(e);if(e.target.dataset?.b==='status'&&S.cur&&S.cur.requestId)reqMark(reqForQuote(S.cur),QST2REQ[S.cur.status]);if(['currency','adults','children'].includes(e.target.dataset?.b)&&route().tab==='price')render()});
 document.addEventListener('input',e=>{if(e.target.id==='listq'){listQ=e.target.value;const pos=e.target.selectionStart;render().then(()=>{const i=$('#listq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}})}});
 document.addEventListener('change',e=>{if(e.target.id==='listst'){listSt=e.target.value;render()}});
 
@@ -960,10 +961,11 @@ main.addEventListener('click',async e=>{
     case'reqrefresh':reqFetch(false);break;
     case'reqcreate':{const it=REQ.items.find(x=>x.id===b.dataset.id);if(it)await reqCreate(it);break}
     case'reqopen':{if(S.quotes.find(x=>x.id===b.dataset.id))go(`#/q/${b.dataset.id}/general`);else toast('Esa cotización ya no existe');break}
-    case'reqstate':{const id=b.dataset.id,cur=REQ.state[id]||{};if(b.dataset.st)REQ.state[id]={...cur,st:b.dataset.st};else REQ.state[id]=cur.quoteId?{...cur,st:'cotizada'}:{};reqShowArch=!b.dataset.st;await reqSave();render();break}
+    case'reqstate':{const id=b.dataset.id,cur=REQ.state[id]||{},it=REQ.items.find(x=>x.id===id),qq=cur.quoteId&&S.quotes.find(x=>x.id===cur.quoteId);if(b.dataset.st)REQ.state[id]={...cur,st:b.dataset.st};else REQ.state[id]=cur.quoteId?{...cur,st:'cotizada'}:{};reqShowArch=!b.dataset.st;await reqSave();render();
+      if(b.dataset.st){if(!qq||!['aceptada','rechazada'].includes(qq.status))reqMark(it,'archivada')}else reqMark(it,qq?QST2REQ[qq.status]||'preparando':'nueva');break}
     case'genkey':{if(S.settings.formsKey&&!confirm('¿Generar una clave nueva? Tendrás que volver a copiar el código en Google.'))return;S.settings.formsKey=reqGenKey();saveSettings();render();toast('Clave generada. Ahora pulsa «Copiar código para Google»',4000);break}
     case'copyscript':{if(!S.settings.formsKey){toast('Primero pulsa «Generar clave»');break}try{await navigator.clipboard.writeText(reqScript(S.settings.formsKey));toast('Código copiado ✨ Pégalo en Google Apps Script',4000)}catch(err){toast('No se pudo copiar. Abre «Ver el código» y cópialo a mano',4000)}break}
-    case'testforms':{if(!S.settings.formsKey||!S.settings.formsUrl){toast('Falta la clave o la dirección');break}const t=toastBusy('Probando conexión…');const ok=await reqFetch(true);t.remove();toast(ok?`¡Conectado! ✨ ${REQ.items.length} solicitud(es) encontrada(s)`:REQ.error,5000);break}
+    case'testforms':{if(!S.settings.formsKey||!S.settings.formsUrl){toast('Falta la clave o la dirección');break}const t=toastBusy('Probando conexión…');const ok=await reqFetch(true);t.remove();toast(ok?`¡Conectado! ✨ ${REQ.items.length} solicitud(es) encontrada(s)`+(REQ.scriptV<2?' · Código de Google antiguo: cópialo de nuevo para marcar estados':' · Código de Google al día'):REQ.error,6000);break}
     case'newquote':{const nq=newQuote();S.quotes.push(nq);await DB.put('quotes',clone(nq));go(`#/q/${nq.id}/general`);break}
     case'dupq':{const src=S.quotes.find(x=>x.id===b.dataset.id);const nq=newQuote();const c=clone(src);Object.assign(c,{id:nq.id,ref:nq.ref,createdAt:nq.createdAt,updatedAt:Date.now(),status:'borrador',title:src.title+' (copia)'});
       Object.keys(SECTIONS).forEach(k=>(c[k]||[]).forEach(it=>it.id=uid()));S.quotes.push(c);await DB.put('quotes',clone(c));render();toast('Cotización duplicada');break}
@@ -1212,11 +1214,24 @@ function quoteFromIberotours(r){
    La app consulta un "buzón" (Google Apps Script publicado como aplicación web) que lee
    las hojas de respuestas de los formularios. La URL y la clave se guardan solo en este
    dispositivo (Ajustes), nunca en el código publicado. */
-const REQ={items:[],fetchedAt:'',state:{},loading:false,error:''};
-async function reqLoad(){const r=await DB.get('meta','requests');if(r)Object.assign(REQ,{items:r.value.items||[],fetchedAt:r.value.fetchedAt||'',state:r.value.state||{}})}
-function reqSave(){return DB.put('meta',{key:'requests',value:{items:REQ.items,fetchedAt:REQ.fetchedAt,state:REQ.state}})}
+const REQ={items:[],fetchedAt:'',state:{},pending:{},scriptV:0,loading:false,error:''};
+async function reqLoad(){const r=await DB.get('meta','requests');if(r)Object.assign(REQ,{items:r.value.items||[],fetchedAt:r.value.fetchedAt||'',state:r.value.state||{},pending:r.value.pending||{},scriptV:r.value.scriptV||0})}
+function reqSave(){return DB.put('meta',{key:'requests',value:{items:REQ.items,fetchedAt:REQ.fetchedAt,state:REQ.state,pending:REQ.pending,scriptV:REQ.scriptV}})}
 const reqSt=it=>REQ.state[it.id]?.st||'nueva';
-const reqNew=()=>REQ.items.filter(it=>reqSt(it)==='nueva').length;
+const reqNew=()=>REQ.items.filter(it=>reqSt(it)==='nueva'&&!REQ.state[it.id]&&(!it.sheetState||REQ_PAT.nueva[0].test(it.sheetState))).length;
+/* Estados que la app escribe en la columna «Estado» de la hoja. Si la columna tiene un desplegable,
+   se elige la opción más parecida; si no lo tiene, se escribe el texto por defecto. */
+const REQ_PAT={nueva:[/pendiente|nuev|recibid|sin (cotizar|responder|contestar|empezar)|por (hacer|cotizar|responder)/i],
+  preparando:[/preparaci|proceso|en curso|cotizando|trabajando|haciendo/i,/cotiz|enviad|presupuest|respondid|contestad/i],
+  enviada:[/enviad|cotizad|respondid|contestad|presupuestad|presupuesto enviado/i,/proceso|en curso|preparaci|cotiz/i],
+  aceptada:[/acept|reserv|confirm|vendid|ganad|cerrad[oa] con/i],
+  rechazada:[/rechaz|perdid|no acept|descart|cancel|no interesa/i,/archiv|cerrad/i],
+  archivada:[/archiv|descart|cerrad|perdid|cancel|no interesa/i,/rechaz/i]};
+const REQ_DEF={nueva:'',preparando:'En preparación',enviada:'Enviado',aceptada:'Aceptado',rechazada:'Rechazado',archivada:'Archivado'};
+function reqPick(opts,key){if(!opts||!opts.length)return REQ_DEF[key];
+  for(const re of REQ_PAT[key]){const o=opts.find(x=>re.test(x));if(o)return o}
+  return key==='nueva'?'':null}
+const QST2REQ={borrador:'preparando',enviada:'enviada',aceptada:'aceptada',rechazada:'rechazada'};
 
 /* ---------- Lectura de las respuestas ---------- */
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -1231,6 +1246,14 @@ function reqCount(t,dflt){t=String(t||'').toLowerCase().trim();
   if(n==null){const W={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8};for(const[w,v]of Object.entries(W))if(new RegExp('\\b'+w+'\\b').test(t)){n=v;break}}
   if(n==null)n=/^s[ií]\b/.test(t)?1:(dflt||0);
   return{n,ages:ages.filter(a=>a<18)}}
+function reqAges(t){t=String(t||'').toLowerCase().trim();if(!t||/^(no\b|ninguno|ninguna|0\b|-)/.test(t))return[];
+  t=t.replace(/(\d+)\s*mes(es)?/g,'0');return(t.match(/\d+/g)||[]).map(Number).filter(a=>a<18)}
+function reqPeople(it){const ad=reqCount(it.adults,0);
+  if(it.ages&&!it.kids&&!it.babies){const ag=reqAges(it.ages);return{ad:ad.n,kids:ag.filter(a=>a>=3).length,babies:ag.filter(a=>a<3).length,ages:ag.map(a=>a===0?'bebé':a)}}
+  const ki=reqCount(it.kids),ba=reqCount(it.babies);
+  return{ad:ad.n,kids:ki.n,babies:ba.n,ages:[...ki.ages,...ba.ages.length?ba.ages:Array(ba.n).fill('bebé')]}}
+function reqTripDates(it){const d=reqDates(it.dates,it.when),n=parseInt(String(it.nights||'').match(/\d+/)||'',10);
+  if(d.length===1&&n>0&&n<60){const e=new Date(d[0]+'T12:00:00');e.setDate(e.getDate()+n);d.push(isoD(e))}return d}
 function reqDates(t,hint){t=String(t||'');const out=[];
   t.replace(/(\d{4})-(\d{2})-(\d{2})/g,(m,y,mo,d)=>{out.push(`${y}-${mo}-${d}`)});
   if(!out.length)t.replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g,(m,d,mo,y)=>{y=y.length===2?'20'+y:y;out.push(`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`)});
@@ -1248,12 +1271,14 @@ function reqNorm(sheet){
   const dest=reqDest(sheet.nombre+' '+(sheet.hoja||''));
   return(sheet.filas||[]).map(f=>{
     const v=f.v||[],g=i=>i>=0?String(v[i]??'').trim():'';
-    const pick=(re,ex)=>{const i=H.findIndex((h,k)=>k!==iTs&&k!==iEst&&re.test(h)&&!(ex&&ex.test(h)));return g(i)};
+    const cols=(re,ex)=>H.map((h,k)=>k).filter(k=>k!==iTs&&k!==iEst&&re.test(H[k])&&!(ex&&ex.test(H[k])));
+    const pick=(re,ex)=>{for(const k of cols(re,ex)){const a=g(k);if(a)return a}return''};
     const answers=H.map((h,i)=>[h.replace(/[.:]\s*$/,''),g(i)]).filter(([h,a],i)=>a&&i!==iTs&&i!==iEst&&!/^column \d+$/i.test(h));
-    return{id:`${sheet.id}|${sheet.hoja}|${g(iTs)||f.fila}`,dest,form:String(sheet.nombre||'').replace(/^magic by soraya\s*\|\s*/i,'').replace(/\s*\((responses|respuestas)\)\s*$/i,''),
+    return{id:`${sheet.id}|${sheet.hoja}|${g(iTs)||f.fila}`,sid:sheet.id,hoja:sheet.hoja,hasEst:iEst>=0,opts:sheet.estadoOpciones||[],dest,form:String(sheet.nombre||'').replace(/^magic by soraya\s*\|\s*/i,'').replace(/\s*\((responses|respuestas)\)\s*$/i,''),
       ts:g(iTs),sheetState:g(iEst),row:f.fila,answers,
       name:pick(/^nombre|nombre y apellidos|tu nombre/i),email:pick(/correo|e-?mail/i),phone:pick(/tel[eé]fono|m[oó]vil|whats/i),
-      when:pick(/cu[aá]ndo/i),dates:pick(/fecha/i),adults:pick(/adulto/i),kids:pick(/niñ|nin[oa]s?\b/i,/beb/i),babies:pick(/beb[eé]/i),
+      when:pick(/cu[aá]ndo/i),dates:cols(/fecha/i).map(g).filter(Boolean).join(' · '),nights:pick(/noches/i),adults:pick(/adulto/i),
+      ages:pick(/edad/i),kids:pick(/niñ|nin[oa]s?\b/i,/beb|edad/i),babies:pick(/beb[eé]/i,/edad|niñ/i),flights:pick(/vuelo|aeropuerto|ciudad de (salida|origen)/i),
       hotel:pick(/hotel|categor[ií]a|camarote|cabina/i),meals:pick(/comidas/i),extras:pick(/experiencia|servicios adicionales|extras/i),
       about:pick(/ayudarte|ocasi[oó]n|celebr|motivo/i),notes:pick(/algo m[aá]s|comentario|observaci/i)}})}
 async function reqFetch(silent){
@@ -1264,21 +1289,39 @@ async function reqFetch(silent){
     if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Respuesta no válida del buzón');
     const items=[];(d.hojas||[]).forEach(h=>items.push(...reqNorm(h)));
     items.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
-    REQ.items=items;REQ.fetchedAt=new Date().toISOString();await reqSave();REQ.loading=false;renderChrome();
+    REQ.items=items;REQ.scriptV=d.version||1;REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
     if(route().view==='requests')render();if(!silent)toast(reqNew()?`${reqNew()} solicitud(es) nueva(s) ✨`:'Solicitudes al día');return true}
   catch(err){REQ.loading=false;REQ.error=err.message&&!/fetch|load|network|json/i.test(err.message)?err.message:'No se pudo conectar con el buzón de Google. Revisa la conexión a Internet y la URL.';
     if(route().view==='requests')render();if(!silent)toast(REQ.error,5000);return false}}
+
+/* ---------- Marcar el estado en la hoja de Google ---------- */
+let reqHint=false;
+async function reqMark(it,key){if(!it||!it.hasEst)return;REQ.pending[it.id]=key;await reqSave();await reqFlush()}
+async function reqFlush(){const s=S.settings;if(!s.formsUrl||!s.formsKey||!navigator.onLine)return;
+  const ids=Object.keys(REQ.pending);if(!ids.length)return;
+  if(REQ.scriptV<2){if(!reqHint){reqHint=true;toast('Para marcar el estado en tu hoja de Google, actualiza el código de Google (Ajustes → Solicitudes)',6000)}return}
+  for(const id of ids){const it=REQ.items.find(x=>x.id===id),key=REQ.pending[id];
+    if(!it||!it.hasEst){delete REQ.pending[id];continue}
+    const valor=reqPick(it.opts,key);
+    if(valor===null){delete REQ.pending[id];toast(`No encuentro en tu columna «Estado» una opción parecida a «${REQ_DEF[key]}». Añádela al desplegable de la hoja.`,6000);continue}
+    if(valor===it.sheetState){delete REQ.pending[id];continue}
+    try{const u=s.formsUrl.trim()+(s.formsUrl.includes('?')?'&':'?')+new URLSearchParams({k:s.formsKey.trim(),accion:'estado',id:it.sid||id.split('|')[0],hoja:it.hoja||id.split('|')[1],fila:it.row,ts:it.ts||'',valor,t:Date.now()});
+      const d=await(await fetch(u,{cache:'no-store'})).json();
+      if(d.ok&&d.marcado){it.sheetState=d.valor;delete REQ.pending[id]}
+      else if(d.ok&&d.marcado===false){delete REQ.pending[id];if(d.motivo)toast(d.motivo,6000)}
+      else break}
+    catch(e){break}}
+  await reqSave();renderChrome();if(route().view==='requests')render()}
+function reqForQuote(q){return q&&q.requestId?REQ.items.find(x=>x.id===q.requestId):null}
 
 /* ---------- Crear la cotización ---------- */
 const DEST_TITLE={dlp:'La magia de Disneyland Paris',wdw:'La magia de Walt Disney World',uor:'Aventura en Universal Orlando',dcl:'La magia de un crucero Disney',dlr:'La magia de Disneyland California'};
 async function reqCreate(it){
   const q=newQuote(),dd=DESTS[it.dest]||DESTS.otro;
-  const ad=reqCount(it.adults,2),ki=reqCount(it.kids),ba=reqCount(it.babies);
-  const ages=[...ki.ages,...ba.ages.length?ba.ages:Array(ba.n).fill(0).map(()=>'bebé')];
-  const dts=reqDates(it.dates,it.when);
-  const occ=OCCASIONS.find(o=>o&&new RegExp(o.split(' ')[0],'i').test(it.about+' '+it.notes))||'';
+  const P=reqPeople(it),dts=reqTripDates(it);
+  const occ=OCCASIONS.find(o=>o&&new RegExp(o.split(' ')[0],'i').test(it.about))||OCCASIONS.find(o=>/Cumple|Luna|Aniver|Pedida/.test(o)&&new RegExp(o.split(' ')[0],'i').test(it.notes))||'';
   Object.assign(q,{dest:it.dest in DESTS?it.dest:'otro',destination:it.dest==='otro'?it.form.replace(/^presupuesto\s*/i,''):dd.l.split(' · ')[0],
-    title:DEST_TITLE[it.dest]||'Viaje mágico',adults:ad.n||2,children:ki.n+ba.n,childAges:ages.join(', '),
+    title:DEST_TITLE[it.dest]||'Viaje mágico',adults:P.ad||2,children:P.kids+P.babies,childAges:P.ages.join(', '),
     startDate:dts[0]||'',endDate:dts[1]||'',occasion:occ,requestId:it.id,currency:dd.cur||q.currency});
   q.internalNotes=[`Solicitud del formulario «${it.form}»${it.ts?' recibida el '+fD(it.ts.slice(0,10)):''}.`,'',...it.answers.map(([k,a])=>`• ${k}\n   ${a}`)].join('\n');
   let cl=S.clients.find(c=>it.email&&c.email&&c.email.toLowerCase()===it.email.toLowerCase())||S.clients.find(c=>it.name&&c.name&&c.name.toLowerCase()===it.name.toLowerCase());
@@ -1286,21 +1329,21 @@ async function reqCreate(it){
   else{if(!cl.email&&it.email)cl.email=it.email;if(!cl.phone&&it.phone)cl.phone=it.phone}
   await DB.put('clients',clone(cl));q.clientId=cl.id;
   S.quotes.push(q);await DB.put('quotes',clone(q));
-  REQ.state[it.id]={st:'cotizada',quoteId:q.id};await reqSave();
+  REQ.state[it.id]={st:'cotizada',quoteId:q.id};await reqSave();reqMark(it,'preparando');
   go(`#/q/${q.id}/general`);toast('Cotización creada desde la solicitud ✨ Revisa las notas internas',5000)}
 
 /* ---------- Vista ---------- */
 let reqShowArch=false;
 function reqCard(it){
   const st=reqSt(it),qid=REQ.state[it.id]?.quoteId,q=qid&&S.quotes.find(x=>x.id===qid);
-  const ad=reqCount(it.adults,0),ki=reqCount(it.kids),ba=reqCount(it.babies);
-  const who=[ad.n?`${ad.n} adulto${ad.n>1?'s':''}`:'',ki.n?`${ki.n} niño${ki.n>1?'s':''}`:'',ba.n?`${ba.n} bebé${ba.n>1?'s':''}`:''].filter(Boolean).join(' · ');
-  const dts=reqDates(it.dates,it.when);const when=dts.length?fD(dts[0])+(dts[1]?' – '+fD(dts[1]):''):it.when;
+  const P=reqPeople(it);
+  const who=[P.ad?`${P.ad} adulto${P.ad>1?'s':''}`:'',P.kids?`${P.kids} niño${P.kids>1?'s':''}`:'',P.babies?`${P.babies} bebé${P.babies>1?'s':''}`:''].filter(Boolean).join(' · ')+(P.ages.length?` (${P.ages.join(', ')})`:'');
+  const dts=reqTripDates(it);const when=dts.length?fD(dts[0])+(dts[1]?' – '+fD(dts[1]):''):it.when;
   const tel=String(it.phone||'').replace(/[^\d+]/g,''),wa=tel.replace(/^\+/,'').replace(/^(?=[67]\d{8}$)/,'34');
   return`<div class="card item req st-r-${st}">
     <div class="item-h"><div class="item-t"><span class="cn">${esc(it.name||'Sin nombre')}</span> <span class="rpill r-${st}">${{nueva:'Nueva',cotizada:'Cotizada',archivada:'Archivada'}[st]}</span>
-      <div class="muted" style="font-weight:400;font-size:12.5px;margin-top:3px">${esc(it.form)}${it.ts?' · recibida el '+fD(it.ts.slice(0,10)):''}${it.sheetState?' · '+esc(it.sheetState):''}</div></div></div>
-    <div class="rfacts">${when?`<span>📅 ${esc(when)}</span>`:''}${who?`<span>👨‍👩‍👧 ${esc(who)}</span>`:''}${it.hotel?`<span>🏰 ${esc(it.hotel)}</span>`:''}${it.meals?`<span>🍽️ ${esc(it.meals)}</span>`:''}</div>
+      <div class="muted" style="font-weight:400;font-size:12.5px;margin-top:3px">${esc(it.form)}${it.ts?' · recibida el '+fD(it.ts.slice(0,10)):''}${it.sheetState?` · <span class="rsheet">En tu hoja: ${esc(it.sheetState)}</span>`:''}${REQ.pending[it.id]?' · <span class="muted">pendiente de marcar en la hoja</span>':''}</div></div></div>
+    <div class="rfacts">${when?`<span>📅 ${esc(when)}</span>`:''}${who?`<span>👨‍👩‍👧 ${esc(who)}</span>`:''}${it.hotel?`<span>🏰 ${esc(it.hotel)}</span>`:''}${it.nights&&!dts[1]?`<span>🌙 ${esc(it.nights)}</span>`:''}${it.meals?`<span>🍽️ ${esc(it.meals)}</span>`:''}${it.flights?`<span>✈️ ${esc(it.flights)}</span>`:''}</div>
     <div class="rcontact">${it.email?`<a href="mailto:${esc(it.email)}">✉️ ${esc(it.email)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">📞 ${esc(it.phone)}</a><a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}</div>
     <details class="rans"><summary>Ver todas las respuestas</summary>${it.answers.map(([k,a])=>`<div class="ra"><div class="rq">${esc(k)}</div><div>${esc(a)}</div></div>`).join('')}</details>
     <div class="rbtns">${q?`<button class="btn pri" data-act="reqopen" data-id="${esc(qid)}">${ic('doc')}Abrir cotización ${esc(q.ref)}</button>`:`<button class="btn pri" data-act="reqcreate" data-id="${esc(it.id)}">${ic('plus')}Crear cotización</button>`}
@@ -1319,15 +1362,17 @@ function viewRequests(){
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Buzón de solicitudes para el Cotizador
+function reqScript(key){return`/* Magic by Soraya · Buzón de solicitudes para el Cotizador (versión 2)
    Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
-   y se las entrega a la app solo si la clave coincide. No modifica nada. */
+   y se las entrega a la app solo si la clave coincide. Lo único que escribe es la
+   columna "Estado" de esas hojas, cuando cambias el estado desde la app. */
 const CLAVE = '${key}';
 const EMPIEZA_POR = 'Magic by Soraya | Presupuesto';
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!CLAVE || p.k !== CLAVE) return salida({ ok: false, error: 'clave' });
+  if (p.accion === 'estado') return marcarEstado(p);
   const hojas = [];
   const archivos = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains 'Presupuesto'");
   while (archivos.hasNext()) {
@@ -1338,17 +1383,51 @@ function doGet(e) {
       const v = hoja.getDataRange().getValues();
       if (!v.length) return;
       const cab = v[0].map(String);
-      if (!cab.some(function (h) { return /timestamp|marca temporal/i.test(h); })) return;
+      if (!cab.some(esFecha)) return;
       const filas = [];
       for (let i = 1; i < v.length; i++) {
-        const llena = v[i].some(function (c, j) { return c !== '' && !/^estado/i.test(cab[j]) && !/timestamp|marca temporal/i.test(cab[j]); });
+        const llena = v[i].some(function (c, j) { return c !== '' && !esEstado(cab[j]) && !esFecha(cab[j]); });
         if (llena) filas.push({ fila: i + 1, v: v[i].map(texto) });
       }
-      hojas.push({ id: libro.getId(), hoja: hoja.getName(), nombre: f.getName(), cabeceras: cab, filas: filas.slice(-300) });
+      hojas.push({ id: libro.getId(), hoja: hoja.getName(), nombre: f.getName(), cabeceras: cab,
+        estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, hojas: hojas });
+  return salida({ ok: true, version: 2, hojas: hojas });
 }
+function marcarEstado(p) {
+  try {
+    const f = DriveApp.getFileById(p.id);
+    if (f.getName().indexOf(EMPIEZA_POR) !== 0) return salida({ ok: false, error: 'hoja' });
+    const hoja = SpreadsheetApp.openById(p.id).getSheetByName(p.hoja);
+    const v = hoja.getDataRange().getValues();
+    const cab = v[0].map(String);
+    const col = cab.findIndex(esEstado), cf = cab.findIndex(esFecha);
+    if (col < 0) return salida({ ok: true, marcado: false, motivo: 'Tu hoja no tiene una columna «Estado».' });
+    let fila = Number(p.fila);
+    if (p.ts && cf >= 0 && (!v[fila - 1] || texto(v[fila - 1][cf]) !== p.ts)) {
+      fila = 0;
+      for (let i = 1; i < v.length; i++) if (texto(v[i][cf]) === p.ts) { fila = i + 1; break; }
+    }
+    if (fila < 2) return salida({ ok: true, marcado: false, motivo: 'No encuentro esa solicitud en la hoja.' });
+    hoja.getRange(fila, col + 1).setValue(p.valor || '');
+    return salida({ ok: true, marcado: true, valor: p.valor || '' });
+  } catch (err) {
+    return salida({ ok: true, marcado: false, motivo: 'Google no dejó marcar el estado: ' + err.message });
+  }
+}
+function opciones(hoja, cab) {
+  const col = cab.findIndex(esEstado);
+  if (col < 0) return [];
+  const regla = hoja.getRange(2, col + 1).getDataValidation();
+  if (!regla) return [];
+  const tipo = regla.getCriteriaType(), val = regla.getCriteriaValues();
+  if (tipo === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) return val[0].map(String);
+  if (tipo === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE) return val[0].getValues().map(function (r) { return String(r[0]); }).filter(String);
+  return [];
+}
+function esEstado(h) { return /^estado/i.test(h); }
+function esFecha(h) { return /timestamp|marca temporal/i.test(h); }
 function texto(c) {
   if (c instanceof Date) return Utilities.formatDate(c, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
   return String(c);
@@ -1364,7 +1443,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px"><button class="btn pri" data-act="testforms">Probar conexión</button></div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=2?'✓ Código de Google al día (marca el estado en tus hojas)':'⚠️ Código de Google antiguo: vuelve a copiarlo y publica una nueva versión para que se marque el estado en tus hojas'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
