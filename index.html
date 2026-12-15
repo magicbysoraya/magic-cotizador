@@ -292,7 +292,7 @@ const DB={
 
 /* ================= Configuración y catálogos Disney ================= */
 const DEFAULT_SETTINGS={
-  agencyName:'Magic by Soraya', tagline:'Viajes a destinos Disney', logo:'',
+  agencyName:'Magic by Soraya', tagline:'Viajes a destinos Disney', logo:'', coverStyle:'marco',
   phone:'', email:'', web:'', instagram:'', address:'', license:'',
   refPrefix:'MS', counters:{}, defaultCurrency:'EUR', validityDays:15,
   defaultIncludes:'Asesoramiento personalizado y planificación de vuestro viaje mágico\nAsistencia antes y durante el viaje\nDocumentación de viaje y guía práctica de los parques',
@@ -449,6 +449,27 @@ async function cropTo(src,W,H){ // recorte tipo "cover" para el PDF
   const r=Math.max(W/img.naturalWidth,H/img.naturalHeight),w=img.naturalWidth*r,h=img.naturalHeight*r;
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,(W-w)/2,(H-h)/2,w,h);return c.toDataURL('image/jpeg',.86);
 }
+async function cropArch(src,W,H,line){ // foto en forma de arco con filete dorado (PNG transparente)
+  const img=await loadImg(src);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const path=(i)=>{const r=(W-2*i)/2;x.beginPath();x.moveTo(i,H-i);x.lineTo(i,r+i);x.arc(W/2,r+i,r,Math.PI,0);x.lineTo(W-i,H-i);x.closePath()};
+  x.save();path(line*3);x.clip();const r=Math.max(W/img.naturalWidth,H/img.naturalHeight),w=img.naturalWidth*r,h=img.naturalHeight*r;
+  x.drawImage(img,(W-w)/2,(H-h)/2,w,h);x.restore();x.lineWidth=line;x.strokeStyle='#B0853E';path(line/2);x.stroke();return c.toDataURL('image/png');
+}
+async function cropOval(src,W,H,line){ // foto ovalada con filete dorado
+  const img=await loadImg(src);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const el=i=>{x.beginPath();x.ellipse(W/2,H/2,W/2-i,H/2-i,0,0,Math.PI*2)};
+  x.save();el(line*3);x.clip();const r=Math.max(W/img.naturalWidth,H/img.naturalHeight),w=img.naturalWidth*r,h=img.naturalHeight*r;
+  x.drawImage(img,(W-w)/2,(H-h)/2,w,h);x.restore();x.lineWidth=line;x.strokeStyle='#B0853E';el(line/2);x.stroke();return c.toDataURL('image/png');
+}
+async function cropPostal(src,W,H){ // foto tipo polaroid ligeramente girada, con sombra
+  const img=await loadImg(src);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const fw=W*.84,fh=H*.84,b=fw*.045,bb=fw*.15,pw=fw-2*b,ph=fh-b-bb;
+  x.translate(W/2,H/2);x.rotate(-3*Math.PI/180);
+  x.shadowColor='rgba(60,30,20,.28)';x.shadowBlur=W*.03;x.shadowOffsetY=W*.012;x.fillStyle='#FFFFFF';x.fillRect(-fw/2,-fh/2,fw,fh);x.shadowColor='transparent';
+  const r=Math.max(pw/img.naturalWidth,ph/img.naturalHeight),w=img.naturalWidth*r,h=img.naturalHeight*r;
+  x.save();x.beginPath();x.rect(-fw/2+b,-fh/2+b,pw,ph);x.clip();x.drawImage(img,-fw/2+b+(pw-w)/2,-fh/2+b+(ph-h)/2,w,h);x.restore();
+  x.strokeStyle='#E7D7BC';x.lineWidth=2;x.strokeRect(-fw/2,-fh/2,fw,fh);return c.toDataURL('image/png');
+}
 async function fitImg(src,maxW){const img=await loadImg(src);const sc=Math.min(1,maxW/img.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return{data:c.toDataURL('image/jpeg',.88),w:c.width,h:c.height}}
 function imgField(path,val,small){
@@ -475,7 +496,7 @@ function renderChrome(){
   $('#brand').innerHTML=`<img src="${LOGO()}" alt="${esc(S.settings.agencyName)}">`;
   const r=route(),v=r.view==='q'?'list':r.view;
   $('#nav').innerHTML=[['list','doc','Cotizaciones'],['clients','users','Clientes'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span></a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.4`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.5`;
 }
 async function render(){
   const r=route();
@@ -632,6 +653,7 @@ function viewSettings(){
     ${F({l:'Dirección',w:6},'address',s.address)}${F({l:'Agencia / licencia (si procede)',w:6},'license',s.license)}
     ${F({l:'Prefijo de referencia',w:4},'refPrefix',s.refPrefix)}${F({l:'Moneda por defecto',t:'select',w:4,o:CURRENCIES},'defaultCurrency',s.defaultCurrency)}${F({l:'Validez (días)',t:'number',w:4},'validityDays',s.validityDays)}
     ${F({l:'Frase de despedida del PDF'},'closing',s.closing)}
+    ${F({l:'Diseño de la portada del PDF',t:'select',o:Object.entries(COVERS)},'coverStyle',s.coverStyle||'marco')}
   </div></div><div class="card"><h3>Logotipo</h3>${imgField('logo',s.logo||ASSETS.logoH)}<div class="hint">Por defecto se usa el logo de Magic by Soraya. Si subes otro, sustituirá al de la app y al de la portada del PDF.</div></div></div>
   <div class="card" style="margin-bottom:18px"><h3>Textos predeterminados para nuevas cotizaciones</h3><div class="grid">
     ${F({l:'El precio incluye',t:'textarea',w:6,rows:6},'defaultIncludes',s.defaultIncludes)}${F({l:'El precio no incluye',t:'textarea',w:6,rows:6},'defaultExcludes',s.defaultExcludes)}
@@ -661,6 +683,7 @@ function updateLive(){$$('[data-live]').forEach(el=>{const f=LIVE[el.dataset.liv
 /* ================= PDF (pdfmake, generado en el dispositivo) ================= */
 const PC={bur:'#74072A',gold:'#B0853E',goldL:'#E7D7BC',cream:'#FDF8F2',soft:'#F8F0E5',ink:'#2E2A2B',muted:'#8B8178',line:'#EBE1D3',green:'#4F8A62',red:'#B5525C'};
 const PW=595.28,PH=841.89,MX=46,CW=PW-2*MX;
+const COVERS={marco:'Enmarcada (foto 1/4 con marco burdeos)',marco2:'Doble marco (foto 1/3)',burdeos:'Enmarcada con franja burdeos',ovalo:'Óvalo',postal:'Postal (foto tipo polaroid)',lateral:'Lateral (foto en columna)',banda:'Banda (foto 1/3 de página)',arco:'Arco (foto en ventana de arco)',clasica:'Clásica (foto grande)'};
 let pdfCache=null;
 function travellers(q){const a=num(q.adults),c=num(q.children);return[a?`${a} adulto${a>1?'s':''}`:'',c?`${c} niño${c>1?'s':''}${has(q.childAges)?' ('+q.childAges+')':''}`:''].filter(Boolean).join(' · ')}
 function secTitle(n,t){return{headlineLevel:1,margin:[0,10,0,12],stack:[
@@ -693,20 +716,50 @@ async function buildDoc(q){
   const s=S.settings,c=calc(q),cur=q.currency,cl=clientOf(q),nights=daysBetween(q.startDate,q.endDate);
   let n=0;const N=()=>String(++n).padStart(2,'0');
   const logoPng=s.logo?s.logo:ASSETS.logoH;
-  const cover=q.cover?await cropTo(q.cover,1500,1080):null;
+  const cs=COVERS[s.coverStyle]?s.coverStyle:'marco';
+  const LW=212; // ancho de la franja de foto en el diseño lateral
+  const CV={clasica:{x:0,y:0,w:PW,h:428,gap:-2},banda:{x:0,y:0,w:PW,h:281,gap:72},marco:{x:MX,y:MX,w:CW,h:210,gap:80},
+    marco2:{x:MX+10,y:60,w:CW-20,h:262,gap:66},ovalo:{x:(PW-378)/2,y:52,w:378,h:252,gap:56},postal:{x:(PW-372)/2,y:34,w:372,h:306,gap:34},
+    burdeos:{x:MX,y:MX,w:CW,h:230,gap:62},lateral:{x:0,y:0,w:LW,h:PH,gap:0},arco:{x:(PW-290)/2,y:48,w:290,h:300,gap:52}}[cs];
+  const cover=!q.cover?null:cs==='arco'?await cropArch(q.cover,870,900,7):cs==='ovalo'?await cropOval(q.cover,1134,756,7):cs==='postal'?await cropPostal(q.cover,1116,918)
+    :await cropTo(q.cover,cs==='lateral'?700:1500,Math.round((cs==='lateral'?700:1500)*CV.h/CV.w));
+  const airy=cs!=='clasica',side=cs==='lateral'&&!!cover,band=cs==='burdeos';
   const contact=[s.phone,s.email,s.instagram,s.web].filter(has);
   const content=[];
   // ---- Portada ----
-  const tsize=(q.title||'').length>48?26:(q.title||'').length>30?31:36;
-  content.push({text:'',margin:[0,cover?360:250,0,0]});
-  content.push({image:logoPng,fit:[230,72],alignment:'center',margin:[0,0,0,16]});
-  content.push({text:('Propuesta de viaje'+(q.destination?' · '+q.destination:'')).toUpperCase(),font:'Caps',fontSize:8.5,characterSpacing:2.2,color:PC.gold,alignment:'center'});
-  content.push({text:q.title||'Vuestro viaje mágico',font:'Serif',bold:true,fontSize:tsize,color:PC.bur,alignment:'center',lineHeight:.95,margin:[20,6,20,4]});
-  if(q.startDate||q.endDate)content.push({text:rangeText(q.startDate,q.endDate),font:'Serif',italics:true,fontSize:15,color:'#5E5650',alignment:'center'});
-  if(q.occasion)content.push({text:'Celebramos: '+q.occasion,font:'Serif',italics:true,fontSize:12.5,color:PC.gold,alignment:'center',margin:[0,3,0,0]});
-  content.push({canvas:[{type:'line',x1:CW/2-28,y1:0,x2:CW/2+28,y2:0,lineWidth:.8,lineColor:PC.gold}],margin:[0,13,0,13]});
+  let tsize=(q.title||'').length>48?26:(q.title||'').length>30?31:36;if(side)tsize=Math.min(tsize,(q.title||'').length>30?24:30);
   const meta=[cl?['Preparado para',cl.name]:null,travellers(q)?['Viajeros',travellers(q)]:null,['Referencia',q.ref],q.validUntil?['Válido hasta',fD(q.validUntil)]:null].filter(Boolean);
-  content.push({columns:[{width:'*',text:''},...meta.map(([k,v])=>({width:'auto',stack:[{text:k.toUpperCase(),font:'Caps',fontSize:6.8,color:PC.gold,characterSpacing:1.3,alignment:'center'},{text:v,fontSize:8.8,alignment:'center',margin:[0,2,0,0]}],margin:[11,0,11,0]})),{width:'*',text:''}],pageBreak:'after'});
+  const metaCell=(k,v,lc,vc)=>({stack:[{text:k.toUpperCase(),font:'Caps',fontSize:6.8,color:lc,characterSpacing:1.3,alignment:'center'},{text:v,fontSize:airy?9.2:8.8,color:vc,alignment:'center',margin:[0,airy?4:2,0,0]}]});
+  const metaRow=(lc=PC.gold,vc=PC.ink)=>({columns:[{width:'*',text:''},...meta.map(([k,v])=>({width:'auto',...metaCell(k,v,lc,vc),margin:airy?[14,0,14,0]:[11,0,11,0]})),{width:'*',text:''}]});
+  const CP=[];
+  CP.push({text:'',margin:[0,side?150:cover?CV.y+CV.h+CV.gap-66:250,0,0]});
+  CP.push({image:logoPng,fit:side?[210,68]:airy?[250,80]:[230,72],alignment:'center',margin:[0,0,0,airy?30:16]});
+  CP.push({text:('Propuesta de viaje'+(q.destination?' · '+q.destination:'')).toUpperCase(),font:'Caps',fontSize:8.5,characterSpacing:2.2,color:PC.gold,alignment:'center'});
+  CP.push({text:q.title||'Vuestro viaje mágico',font:'Serif',bold:true,fontSize:tsize,color:PC.bur,alignment:'center',lineHeight:.95,margin:airy?[side?0:20,14,side?0:20,10]:[20,6,20,4]});
+  if(q.startDate||q.endDate)CP.push({text:rangeText(q.startDate,q.endDate),font:'Serif',italics:true,fontSize:15,color:'#5E5650',alignment:'center'});
+  if(q.occasion)CP.push({text:'Celebramos: '+q.occasion,font:'Serif',italics:true,fontSize:12.5,color:PC.gold,alignment:'center',margin:[0,airy?6:3,0,0]});
+  if(!airy)CP.push({canvas:[{type:'line',x1:CW/2-28,y1:0,x2:CW/2+28,y2:0,lineWidth:.8,lineColor:PC.gold}],margin:[0,13,0,13]});
+  if(side){CP.push({canvas:[{type:'line',x1:0,y1:0,x2:56,y2:0,lineWidth:.8,lineColor:PC.gold}],margin:[(PW-LW-36-MX)/2-28,30,0,26]});
+    meta.forEach(([k,v])=>CP.push({...metaCell(k,v,PC.gold,PC.ink),margin:[0,0,0,14]}))}
+  if(!airy)CP.push(metaRow());
+  content.push({stack:CP,margin:side?[LW+36-MX,0,0,0]:[0,0,0,0],pageBreak:'after'});
+  const bottomMeta=airy&&!side&&!band;
+  const coverBg=[
+      {canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:PC.cream}]},
+      cover?{image:cover,width:CV.w,height:CV.h,absolutePosition:{x:CV.x,y:CV.y}}:{canvas:[{type:'rect',x:0,y:0,w:PW,h:300,color:PC.soft}],absolutePosition:{x:0,y:0}},
+      cover?null:{image:ASSETS.mono,fit:[150,80],absolutePosition:{x:PW/2-75,y:110}},
+      cover&&cs==='burdeos'?{canvas:[{type:'rect',x:0,y:0,w:CV.w+14,h:CV.h+14,lineWidth:.8,lineColor:PC.gold}],absolutePosition:{x:CV.x-7,y:CV.y-7}}:null,
+      cover&&cs==='marco'?(()=>{const t=1.5,X=Math.round(CV.x-7),Y=Math.round(CV.y-7),W=Math.round(CV.w+14),H=Math.round(CV.h+14); // marco de cuatro barras rellenas: mismo grosor en todos los lados
+        return{canvas:[{type:'rect',x:0,y:0,w:W,h:t,color:PC.bur},{type:'rect',x:0,y:H-t,w:W,h:t,color:PC.bur},{type:'rect',x:0,y:0,w:t,h:H,color:PC.bur},{type:'rect',x:W-t,y:0,w:t,h:H,color:PC.bur}],absolutePosition:{x:X,y:Y}}})():null,
+      cover&&cs==='marco2'?{canvas:[{type:'rect',x:0,y:0,w:CV.w+24,h:CV.h+24,lineWidth:1.4,lineColor:PC.gold},{type:'rect',x:6,y:6,w:CV.w+12,h:CV.h+12,lineWidth:.4,lineColor:PC.gold}],absolutePosition:{x:CV.x-12,y:CV.y-12}}:null,
+      cover&&(cs==='clasica'||cs==='banda')?{canvas:[{type:'line',x1:0,y1:0,x2:PW,y2:0,lineWidth:3,lineColor:PC.gold}],absolutePosition:{x:0,y:CV.h}}:null,
+      cover?null:{canvas:[{type:'line',x1:0,y1:0,x2:PW,y2:0,lineWidth:3,lineColor:PC.gold}],absolutePosition:{x:0,y:300}},
+      side?{canvas:[{type:'line',x1:0,y1:0,x2:0,y2:PH,lineWidth:3,lineColor:PC.gold}],absolutePosition:{x:LW+1.5,y:0}}:null,
+      bottomMeta?{canvas:[{type:'line',x1:0,y1:0,x2:CW-120,y2:0,lineWidth:.6,lineColor:PC.goldL}],absolutePosition:{x:MX+60,y:PH-142}}:null,
+      bottomMeta?{...metaRow(),absolutePosition:{x:0,y:PH-120}}:null,
+      band?{canvas:[{type:'rect',x:0,y:0,w:PW,h:150,color:PC.bur},{type:'line',x1:0,y1:0,x2:PW,y2:0,lineWidth:3,lineColor:PC.gold}],absolutePosition:{x:0,y:PH-150}}:null,
+      band?{...metaRow(PC.goldL,'#FFFFFF'),absolutePosition:{x:0,y:PH-112}}:null,
+      contact.length?{text:contact.join('    ·    '),fontSize:7.8,color:band?PC.goldL:PC.muted,alignment:'center',absolutePosition:{x:side?LW:0,y:PH-38}}:null].filter(Boolean);
   // ---- Vuestro viaje ----
   if(has(q.summary)||q.map||q.startDate){
     content.push(secTitle(N(),'Vuestro viaje'));
@@ -817,12 +870,7 @@ async function buildDoc(q){
   return{pageSize:'A4',pageMargins:[MX,66,MX,58],
     info:{title:`${q.ref} · ${q.title}`,author:s.agencyName,subject:'Propuesta de viaje'},
     defaultStyle:{font:'Sans',fontSize:9.3,lineHeight:1.3,color:PC.ink},
-    background:(page)=>page===1?[
-      {canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:PC.cream}]},
-      cover?{image:cover,width:PW,height:cover?428:0,absolutePosition:{x:0,y:0}}:{canvas:[{type:'rect',x:0,y:0,w:PW,h:300,color:PC.soft}],absolutePosition:{x:0,y:0}},
-      cover?null:{image:ASSETS.mono,fit:[150,80],absolutePosition:{x:PW/2-75,y:110}},
-      {canvas:[{type:'line',x1:0,y1:0,x2:PW,y2:0,lineWidth:3,lineColor:PC.gold}],absolutePosition:{x:0,y:cover?428:300}},
-      contact.length?{text:contact.join('    ·    '),fontSize:7.8,color:PC.muted,alignment:'center',absolutePosition:{x:0,y:PH-38}}:null].filter(Boolean)
+    background:(page)=>page===1?coverBg
       :[{canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:'#FFFDFA'}]}],
     header:(page)=>page===1?null:{margin:[MX,24,MX,0],columns:[{image:ASSETS.mono,fit:[44,22],width:60},{text:`${q.ref}  ·  ${q.title||''}`,alignment:'right',fontSize:7,color:PC.muted,margin:[0,7,0,0]}]},
     footer:(page,count)=>page===1?null:{margin:[MX,16,MX,0],stack:[{canvas:[{type:'line',x1:0,y1:0,x2:CW,y2:0,lineWidth:.5,lineColor:PC.goldL}]},
