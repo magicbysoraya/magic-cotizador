@@ -143,6 +143,9 @@ h1.pt{font-family:var(--serif);font-weight:600;font-size:34px;margin:0;color:var
 .pv .msg{padding:60px 20px;text-align:center;color:var(--muted)}
 .spin{display:inline-block;width:18px;height:18px;border:2px solid var(--gold-l);border-top-color:var(--gold);border-radius:50%;animation:sp 1s linear infinite;vertical-align:middle;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
+.prc{margin:0 0 8px}
+.ctbl{width:100%;border-collapse:collapse;font-size:13px}.ctbl td{padding:6px 4px;border-bottom:1px solid var(--line)}.ctbl td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ctbl tr.now td{background:var(--gold-l);font-weight:700;color:var(--bur)}.ctbl tr.past td{color:#bbb}
 /* ---- Reservas: pagos, tareas, mensajes, inicio ---- */
 .nav a{position:relative}
 .btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.btn.wa svg{width:15px;height:15px}
@@ -385,10 +388,10 @@ const DEFAULT_SETTINGS={
   refPrefix:'MS', counters:{}, defaultCurrency:'EUR', validityDays:15,
   defaultIncludes:'Asesoramiento personalizado y planificación de vuestro viaje mágico\nAsistencia antes y durante el viaje\nDocumentación de viaje y guía práctica de los parques',
   defaultExcludes:'Comidas y bebidas no especificadas\nLightning Lane / Premier Access, salvo que se indique\nFotografías PhotoPass, salvo que se indique\nPropinas y gastos personales\nCualquier servicio no indicado en «El precio incluye»',
-  defaultPayment:'Depósito del 30 % para confirmar la reserva. Resto 45 días antes de la salida.',
+  defaultPayment:'Depósito para confirmar la reserva (100 € o el 50 % del total, según los gastos de cancelación), a abonar en el momento de reservar (como máximo en 24 horas). Resto del importe un mes antes de la salida. No se admiten pagos fraccionados.',
   defaultConditions:'Precios sujetos a disponibilidad en el momento de la reserva.\nLas entradas a los parques y las tarifas aéreas pueden variar hasta su emisión.\nLas reservas de restaurantes están sujetas a disponibilidad.\nLas condiciones de cambio y cancelación dependen de cada proveedor y se informarán al confirmar la reserva.',
   closing:'Gracias por confiar en mí para hacer realidad vuestro viaje mágico',
-  ownerName:'Soraya', msgs:{},
+  ownerName:'Soraya', msgs:{}, hostAgency:'Archer Travel', agentShare:50, lastBackup:'',
 };
 const STATUS={borrador:'Borrador',enviada:'Enviada',aceptada:'Aceptada',rechazada:'Rechazada'};
 const CURRENCIES=['EUR','USD','GBP','JPY','HKD','CNY','MXN','CHF'];
@@ -418,7 +421,7 @@ function newQuote(){
     pricing:{...newQuoteShape().pricing,payment:s.defaultPayment||'',conditions:s.defaultConditions||''}};
 }
 function newQuoteShape(){return{status:'borrador',supplierRef:'',internalNotes:'',requestId:'',title:'',dest:'',destination:'',occasion:'',clientId:'',startDate:'',endDate:'',adults:2,children:0,childAges:'',validUntil:'',currency:'EUR',summary:'',cover:'',map:'',
-  payments:[],tasks:[],costTotal:'',commission:'',bookingRefs:'',acceptedAt:'',
+  payments:[],tasks:[],costTotal:'',commission:'',commissionVat:'',agentShare:'',comDue:'',comPaid:false,comPaidDate:'',firstCancel:'',cancel:[],bookingRefs:'',acceptedAt:'',
   days:[],flights:[],hotels:[],tickets:[],dining:[],packages:[],cars:[],activities:[],others:[],includes:'',excludes:'',
   pricing:{feeType:'amount',fee:0,discount:0,manualTotal:'',showBreakdown:true,showItemPrices:false,showPerPerson:true,payment:'',conditions:''}}}
 function migrate(q){const b=newQuoteShape();for(const k in b)if(q[k]==null)q[k]=clone(b[k]);for(const k in b.pricing)if(q.pricing[k]==null)q.pricing[k]=b.pricing[k];return q}
@@ -588,7 +591,7 @@ function renderChrome(){
   const r=route(),v=r.view==='q'?((S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id))?.status==='aceptada'?(bookInfo(S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id)).k==='past'?'done':'bookings'):'list'):r.view;
   const nb=reqNew(),na=avisoUrgent();
   $('#nav').innerHTML=[['home','home','Inicio'],['list','doc','Cotizaciones'],['bookings','bag','Reservas'],['done','flag','Viajes realizados'],['requests','inbox','Solicitudes'],['clients','users','Clientes'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}${k==='home'&&na?`<b class="nb">${na}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.8`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v2.8.1`;
 }
 async function render(){
   const r=route();
@@ -779,6 +782,7 @@ function viewSettings(){
     ${F({l:'Web',w:6},'web',s.web)}${F({l:'Instagram',w:6,ph:'@magicbysoraya'},'instagram',s.instagram)}
     ${F({l:'Dirección',w:6},'address',s.address)}${F({l:'Agencia / licencia (si procede)',w:6},'license',s.license)}
     ${F({l:'Tu nombre (firma de los mensajes)',w:12,ph:'Soraya'},'ownerName',s.ownerName)}
+    ${F({l:'Agencia a la que pagan los clientes',w:6,ph:'Archer Travel'},'hostAgency',s.hostAgency)}${F({l:'Tu parte de la comisión (%) · las reservas ya hechas conservan su %',t:'number',w:6,ph:'Ej.: 50'},'agentShare',s.agentShare)}
     ${F({l:'Prefijo de referencia',w:4},'refPrefix',s.refPrefix)}${F({l:'Moneda por defecto',t:'select',w:4,o:CURRENCIES},'defaultCurrency',s.defaultCurrency)}${F({l:'Validez (días)',t:'number',w:4},'validityDays',s.validityDays)}
     ${F({l:'Frase de despedida del PDF'},'closing',s.closing)}
     ${F({l:'Diseño de la portada del PDF',t:'select',o:Object.entries(COVERS)},'coverStyle',s.coverStyle||'marco')}
@@ -792,7 +796,7 @@ function viewSettings(){
   </div></div></div>
   ${reqSettingsCard()}
   <div class="card"><h3>Copia de seguridad y paso de datos entre dispositivos</h3><p class="muted" style="margin:0 0 14px;line-height:1.55">Los datos se guardan solo en este dispositivo. Para pasarlos del Mac al iPad o al iPhone (o al revés), guarda una copia en iCloud Drive y restáurala en el otro dispositivo.</p>
-    <button class="btn" data-act="export">${ic('save')}Guardar copia de seguridad</button> <button class="btn" data-act="import">${ic('upload')}Restaurar copia…</button></div>`;
+    <button class="btn" data-act="export">${ic('save')}Guardar copia de seguridad</button><span class="muted" style="font-size:12.5px;margin:0 8px">${s.lastBackup?'Última copia: '+fD(s.lastBackup):'Aún no has hecho ninguna copia'}</span> <button class="btn" data-act="import">${ic('upload')}Restaurar copia…</button></div>`;
 }
 
 /* ---------- Valores en vivo ---------- */
@@ -1067,7 +1071,7 @@ function onField(e){
   if(el.dataset.b==='name'&&el.closest('[data-scope^="client:"]')){const t=el.closest('.item').querySelector('.cn');if(t)t.textContent=v}
 }
 main.addEventListener('input',onField);
-main.addEventListener('change',e=>{onField(e);if(e.target.dataset?.b==='status'&&S.cur){if(S.cur.status==='aceptada'){const made=onAccepted(S.cur);touch();toast('¡Enhorabuena! 🎉 Esta cotización ya está en Reservas'+(made.length?'. He preparado '+made.join(' y ')+' en «Reserva y pagos»':''),5000)}renderChrome()}if(e.target.dataset?.b==='status'&&S.cur&&S.cur.requestId)reqMark(reqForQuote(S.cur),QST2REQ[S.cur.status]);if(['currency','adults','children'].includes(e.target.dataset?.b)&&route().tab==='price')render();if(route().tab==='book'&&/^(payments|tasks)\.\d+\.(paid|done|due)$/.test(e.target.dataset?.b||'')){const it=getPath(S.cur,e.target.dataset.b.replace(/\.[^.]+$/,''));if(/paid$/.test(e.target.dataset.b)&&it.paid&&!it.paidDate)it.paidDate=todayISO();touch();render()}});
+main.addEventListener('change',e=>{onField(e);if(e.target.dataset?.b==='status'&&S.cur){if(S.cur.status==='aceptada'){const made=onAccepted(S.cur);touch();toast('¡Enhorabuena! 🎉 Esta cotización ya está en Reservas'+(made.length?'. He preparado '+made.join(' y ')+' en «Reserva y pagos»':''),5000)}renderChrome()}if(e.target.dataset?.b==='status'&&S.cur&&S.cur.requestId)reqMark(reqForQuote(S.cur),QST2REQ[S.cur.status]);if(['currency','adults','children'].includes(e.target.dataset?.b)&&route().tab==='price')render();if(route().tab==='book'&&e.target.dataset?.b==='comPaid'){if(S.cur.comPaid&&!S.cur.comPaidDate)S.cur.comPaidDate=todayISO();touch();render()}else if(route().tab==='book'&&e.target.dataset?.b==='firstCancel'){render()}else if(route().tab==='book'&&/^(payments|tasks)\.\d+\.(paid|done|due)$/.test(e.target.dataset?.b||'')){const it=getPath(S.cur,e.target.dataset.b.replace(/\.[^.]+$/,''));if(/paid$/.test(e.target.dataset.b)&&it.paid&&!it.paidDate)it.paidDate=todayISO();touch();render()}});
 document.addEventListener('input',e=>{if(e.target.id==='bookq'){bookQ=e.target.value;const pos=e.target.selectionStart;render().then(()=>{const i=$('#bookq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}});return}if(e.target.id==='listq'){listQ=e.target.value;const pos=e.target.selectionStart;render().then(()=>{const i=$('#listq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}})}});
 document.addEventListener('change',e=>{if(e.target.id==='listst'){listSt=e.target.value;render()}if(e.target.id==='homeyear'){homeYear=+e.target.value;render()}});
 
@@ -1111,15 +1115,16 @@ main.addEventListener('click',async e=>{
     case'dup':q[sec].splice(i+1,0,{...clone(q[sec][i]),id:uid()});touch();render();break;
     case'del':if(!confirm('¿Eliminar este elemento?'))return;q[sec].splice(i,1);touch();render();break;
     case'delrow':if(!confirm(sec==='payments'?'¿Eliminar este pago?':'¿Eliminar esta tarea?'))return;q[sec].splice(i,1);touch();render();break;
-    case'payplan':q.payments=payPlan(q);touch();render();toast('Plan de pagos creado. Revisa importes y fechas');break;
+    case'payplan':{if(q.payments.length&&!confirm(q.payments.some(x=>x.paid)?'Hay pagos marcados como cobrados. ¿Rehacer el plan de pagos igualmente? Se sustituirán los pagos actuales.':'¿Rehacer el plan de pagos con las condiciones (depósito y resto)? Se sustituirán los pagos actuales.'))return;q.payments=payPlan(q);if(q.supplierPay&&confirm('¿Actualizar también el texto de «Forma de pago» del PDF con estas fechas?'))q.pricing.payment=paymentText(q);touch();render();toast('Plan de pagos creado. Revisa importes y fechas');break}
     case'payadd':{const ps=payState(q);q.payments.push({id:uid(),concept:q.payments.length?'Pago':'Señal',amount:ps.pending||'',due:'',paid:false,paidDate:''});touch();render();break}
     case'taskadd':q.tasks.push({id:uid(),text:'',due:'',done:false,msg:''});touch();render();setTimeout(()=>{const r=$$('.trow input.in:not(.tdate)').find(x=>!x.value);r?.focus()},40);break;
     case'taskdefaults':{const have=new Set(q.tasks.map(x=>x.text));const add=defaultTasks(q).filter(x=>!have.has(x.text));q.tasks.push(...add);touch();render();toast(add.length?`${add.length} tarea(s) añadidas`:'Ya tienes todas las tareas típicas');break}
+    case'comdone':{const qq=S.cur&&S.cur.id===b.dataset.q?S.cur:S.quotes.find(x=>x.id===b.dataset.q);if(!qq)return;qq.comPaid=true;qq.comPaidDate=todayISO();qq.updatedAt=Date.now();await DB.put('quotes',clone(qq));render();toast('Comisión marcada como cobrada 💰');break}
     case'copymsg':try{await navigator.clipboard.writeText(b.dataset.txt);toast('Mensaje copiado ✨')}catch(err){toast('No se pudo copiar')}break;
     case'avpaid':case'avdone':{const qq=S.cur&&S.cur.id===b.dataset.q?S.cur:S.quotes.find(x=>x.id===b.dataset.q);if(!qq)return;
       const it=(a==='avpaid'?qq.payments:qq.tasks).find(x=>x.id===b.dataset.id);if(!it)return;
       if(a==='avpaid'){it.paid=true;it.paidDate=todayISO()}else it.done=true;
-      qq.updatedAt=Date.now();await DB.put('quotes',clone(qq));render();toast(a==='avpaid'?'Pago marcado como cobrado ✓':'Tarea hecha ✓');break}
+      qq.updatedAt=Date.now();await DB.put('quotes',clone(qq));render();toast(a==='avpaid'?'Pago del cliente marcado como pagado ✓':'Tarea hecha ✓');break}
     case'traveldl':case'travelshare':{const t=toastBusy('Generando la documentación…');try{await flush();const p=await makePDF(q,{travel:true});t.remove();
       if(a==='traveldl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
         if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('documentos',q)})}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
@@ -1147,15 +1152,16 @@ main.addEventListener('click',async e=>{
     case'export':{await flush();const data={app:'magic-cotizador',version:2,exportedAt:new Date().toISOString(),settings:S.settings,clients:S.clients,quotes:S.quotes};
       const name=`Copia Magic Cotizador ${isoD(new Date())}.json`;const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
       const file=new File([blob],name,{type:'application/json'});
-      if(isIOS&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(_){}}
-      else{const url=URL.createObjectURL(blob);const l=document.createElement('a');l.href=url;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}break}
+      let ok=true;if(isIOS&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(_){ok=false}}
+      else{const url=URL.createObjectURL(blob);const l=document.createElement('a');l.href=url;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+      if(ok){S.settings.lastBackup=todayISO();saveSettings();render();toast('Copia guardada ✨')}break}
     case'importq':{const fp=$('#importpick');fp.value='';fp.onchange=async()=>{const f=fp.files[0];if(!f)return;
         if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){const t=toastBusy('Leyendo el PDF…');
           try{const r=parseIberotours(await pdfToLines(new Uint8Array(await f.arrayBuffer())));t.remove();
             if(!r){toast('Este PDF no parece una confirmación de Iberotours',4000);return}
             const {q,client}=quoteFromIberotours(r);if(client)await DB.put('clients',clone(client));
             S.quotes.push(q);await DB.put('quotes',clone(q));go(`#/q/${q.id}/general`);
-            toast('Cotización creada desde Iberotours ✨ Revisa los datos antes de enviarla',5000)}
+            toast(q.status==='aceptada'?'Reserva creada desde la proforma de Iberotours ✨ Ya está en Reservas, con el plan de pagos, las tareas y tu comisión':'Cotización creada desde Iberotours ✨ Revisa los datos antes de enviarla',6000);renderChrome()}
           catch(err){t.remove();console.error(err);toast('No se pudo leer el PDF',4000)}
           return}
         try{const d=JSON.parse(await f.text());
@@ -1223,6 +1229,9 @@ function parseIberotours(rawLines){
     adults:+grab(/Adultos:\s+(\d+)/)||0,children:+grab(/Niños:\s+(\d+)/)||0,infants:+grab(/Bebes:\s+(\d+)/)||0,
     total:IB.amount(grab(/TOTAL RESERVA\s+([\d.,]+)/)),
     pax:[],blocks:[],cancel:[],
+    booking:/CONFIRMACI[ÓO]N RESERVA|FACTURA PROFORMA/i.test(all),
+    commission:IB.amount(grab(/^\s*COMISI[ÓO]N\s+([\d.,]+)/m)),commissionVat:IB.amount(grab(/^\s*IVA COMISI[ÓO]N\s+([\d.,]+)/m)),
+    agencyTotal:IB.amount(grab(/TOTAL A PAGAR POR LA AGENCIA\s+([\d.,]+)/)),payDays:+grab(/m[áa]ximo\s+(\d+)\s+d[íi]as antes/i)||0,
   };
   // Viajeros
   const ci=L.findIndex(l=>/^DATOS CLIENTES/.test(l));
@@ -1375,6 +1384,13 @@ function quoteFromIberotours(r){
   let client=null;if(holder){client=S.clients.find(c=>c.name.trim().toLowerCase()===holder.toLowerCase());
     if(!client){client={id:uid(),name:holder,family:r.pax.filter(p=>p.name.toLowerCase()!==holder.toLowerCase()).map(p=>p.name+(p.age<18?' ('+p.age+')':'')).join(', '),notes:''};S.clients.push(client)}
     q.clientId=client.id}
+  // Comisión y pago a Iberotours (proforma / confirmación)
+  q.cancel=r.cancel.map(c=>({...c}));const fc=r.cancel.find(c=>c.amount>0);q.firstCancel=r.cancel.length?(fc?fc.amount:0):'';
+  q.supplierPay={name:'Iberotours',amount:r.agencyTotal||'',days:30};
+  q.pricing.payment=paymentText(q);
+  if(r.agencyTotal||r.commission){Object.assign(q,{commission:r.commission||'',commissionVat:r.commissionVat||''});
+    q.internalNotes=[q.internalNotes,`Iberotours: total a pagar por la agencia ${money(r.agencyTotal,'EUR')}${r.commission?` (comisión ${money(r.commission,'EUR')}${r.commissionVat?' + IVA '+money(r.commissionVat,'EUR'):''})`:''}${r.end?`. Comisión prevista hacia el ${fD(addDays(r.end,60))} (60 días después del viaje).`:'.'}`].filter(has).join('\n')}
+  if(r.booking){q.status='aceptada';onAccepted(q)}
   return{q,client};
 }
 
@@ -1637,14 +1653,26 @@ function payState(q){const total=calc(q).total,ps=q.payments||[];
   const paid=ps.filter(p=>p.paid).reduce((a,p)=>a+num(p.amount),0);
   const next=ps.filter(p=>!p.paid&&has(p.due)).sort((a,b)=>a.due.localeCompare(b.due))[0]||null;
   return{total,paid,pending:Math.max(0,round2(total-paid)),next,count:ps.length}}
-function profitOf(q){const c=calc(q).total;return{has:has(q.costTotal)||has(q.commission),cost:num(q.costTotal),com:num(q.commission),profit:round2(has(q.costTotal)?c-num(q.costTotal)+num(q.commission):num(q.commission)),total:c}}
-function payPlan(q){const txt=q.pricing?.payment||S.settings.defaultPayment||'';
-  const pct=+((txt.match(/(\d+(?:[.,]\d+)?)\s*%/)||[])[1]||'30').replace(',','.');
-  const days=+((txt.match(/(\d+)\s*d[ií]as/i)||[])[1]||45);
-  const total=calc(q).total,dep=total?round2(total*pct/100):'',t=todayISO();
-  let due=q.startDate?addDays(q.startDate,-days):'';if(due&&due<t)due=t;
-  return[{id:uid(),concept:`Señal (${pct} %)`,amount:dep,due:t,paid:false,paidDate:''},
-    {id:uid(),concept:'Pago final',amount:total?round2(total-dep):'',due,paid:false,paidDate:''}]}
+const hostAg=()=>S.settings.hostAgency||'la agencia';
+function shareOf(q){const v=has(q.agentShare)?q.agentShare:S.settings.agentShare;return has(v)?num(v):null}
+/* Tu comisión: la comisión que el proveedor paga a la agencia (sin IVA) × tu parte (%). */
+function profitOf(q){const c=calc(q).total,sh=shareOf(q);
+  if(has(q.commission)){const com=num(q.commission);return{has:true,com,share:sh,known:sh!=null,profit:round2(sh==null?com:com*sh/100),total:c}}
+  if(has(q.costTotal))return{has:true,com:0,share:null,known:true,profit:round2(c-num(q.costTotal)-num(q.commissionVat)),total:c};
+  return{has:false,com:0,share:sh,known:true,profit:0,total:c}}
+const comDue=q=>q.comDue||((q.endDate||q.startDate)?addDays(q.endDate||q.startDate,60):'');
+/* Condiciones de pago de Avoris / Iberotours (todas las marcas): dos pagos, sin fraccionar.
+   Depósito al reservar (en 24 h): 100 € si los primeros gastos de cancelación son de 100 € o menos; si son mayores, el 50 %.
+   Resto: 1 mes antes del viaje. El cliente paga directamente a la agencia (Archer Travel). */
+const SUP_DAYS=30,PAY_MARGIN=0;
+function depositOf(total,fc){if(!total)return'';return has(fc)&&num(fc)<=100?Math.min(100,total):round2(total/2)}
+function depositRule(fc){return has(fc)?(num(fc)<=100?'100 € (primeros gastos de cancelación de 100 € o menos)':'50 % (primeros gastos de cancelación de más de 100 €)'):'50 % (no hay gastos de cancelación anotados)'}
+function clientFinalDue(q){const t=todayISO();let d=q.startDate?addDays(q.startDate,-(SUP_DAYS+PAY_MARGIN)):'';return d&&d<t?t:d}
+function payPlan(q){const total=calc(q).total,t=todayISO(),dep=depositOf(total,q.firstCancel);
+  return[{id:uid(),concept:has(q.firstCancel)&&num(q.firstCancel)<=100?'Depósito (al reservar)':'Depósito 50 % (al reservar)',amount:dep,due:t,paid:false,paidDate:''},
+    {id:uid(),concept:'Resto del viaje',amount:total?round2(total-dep):'',due:clientFinalDue(q),paid:false,paidDate:''}]}
+function paymentText(q){const total=calc(q).total,dep=depositOf(total,q.firstCancel),due=clientFinalDue(q),cur=q.currency;
+  return`Depósito de ${dep!==''?money(dep,cur):'—'} para confirmar la reserva, a abonar en el momento de reservar (como máximo en 24 horas). Resto${total?' ('+money(round2(total-dep),cur)+')':''}${due?' como máximo el '+fDlong(due,{day:'numeric',month:'long',year:'numeric'}):' un mes antes de la salida'}. No se admiten pagos fraccionados.${has(S.settings.hostAgency)?' Los pagos se realizan a '+S.settings.hostAgency+'.':''}`}
 
 /* ---------- Tareas ---------- */
 function defaultTasks(q){const s=q.startDate,e=q.endDate||q.startDate,d=q.dest,t=todayISO(),T=[];
@@ -1662,6 +1690,7 @@ function defaultTasks(q){const s=q.startDate,e=q.endDate||q.startDate,d=q.dest,t
   return T}
 function onAccepted(q){let msg=[];
   if(!q.acceptedAt)q.acceptedAt=todayISO();
+  if(!has(q.agentShare)&&has(S.settings.agentShare))q.agentShare=S.settings.agentShare;
   if(!(q.tasks||[]).length){q.tasks=defaultTasks(q);msg.push('la lista de tareas')}
   if(!(q.payments||[]).length&&calc(q).total>0){q.payments=payPlan(q);msg.push('el plan de pagos')}
   return msg}
@@ -1685,7 +1714,7 @@ function tabBook(q){
   const t=todayISO(),acc=q.status==='aceptada';
   const pays=(q.payments||[]).map((p,i)=>`<div class="prow ${p.paid?'ok':p.due&&p.due<t?'late':''}">
       <div class="grid">${F({l:'Concepto',w:3},`payments.${i}.concept`,p.concept)}${F({l:'Importe',t:'money',w:2},`payments.${i}.amount`,p.amount,q)}
-      ${F({l:'Fecha límite',t:'date',w:2},`payments.${i}.due`,p.due)}${F({l:p.paid?'Cobrado':'¿Cobrado?',t:'check',w:2},`payments.${i}.paid`,p.paid)}${F({l:'Fecha de cobro',t:'date',w:2},`payments.${i}.paidDate`,p.paidDate)}
+      ${F({l:'Fecha límite',t:'date',w:2},`payments.${i}.due`,p.due)}${F({l:p.paid?'Pagado':'¿Pagado?',t:'check',w:2},`payments.${i}.paid`,p.paid)}${F({l:'Fecha de pago',t:'date',w:2},`payments.${i}.paidDate`,p.paidDate)}
       <div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="delrow" data-sec="payments" data-i="${i}" title="Eliminar">${ic('trash')}</button></div></div></div>`).join('');
   const tasks=(q.tasks||[]).slice().map((x,i)=>[x,i]).sort((a,b)=>(a[0].done-b[0].done)||(a[0].due||'9').localeCompare(b[0].due||'9')).map(([x,i])=>`<div class="trow ${x.done?'done':x.due&&x.due<t?'late':x.due===t?'today':''}">
       <label class="tchk"><input type="checkbox" data-b="tasks.${i}.done" data-chk ${x.done?'checked':''}></label>
@@ -1694,17 +1723,20 @@ function tabBook(q){
       ${x.msg&&clientOf(q)?`<a class="ib" href="${esc(waLink(clientOf(q)?.phone,fillMsg(x.msg,q)))}" target="_blank" rel="noopener" title="Enviar mensaje por WhatsApp">${ic('chat')}</a>`:''}
       <button class="ib red" data-act="delrow" data-sec="tasks" data-i="${i}" title="Eliminar">${ic('trash')}</button></div>`).join('');
   return`${acc?'':`<div class="card" style="margin-bottom:18px;background:#fffaf0;border-color:var(--goldL)">Esta cotización aún no está aceptada. Cuando el cliente diga que sí, cambia el <b>Estado</b> a <b>Aceptada</b> en «Datos generales» y se crearán solos el plan de pagos y la lista de tareas.</div>`}
-  <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Pagos del cliente<span style="flex:1"></span>
-     ${(q.payments||[]).length?'':`<button class="btn sm" data-act="payplan">Crear plan de pagos</button>`}<button class="btn sm pri" data-act="payadd">${ic('plus')}Añadir pago</button></h3>
-     <div data-live="paybox"></div>${pays||'<div class="hint">Aún no hay pagos. «Crear plan de pagos» usa la forma de pago de la pestaña Precio (señal y pago final).</div>'}</div>
+  <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Pagos del cliente a ${esc(hostAg())}<span style="flex:1"></span>
+     <button class="btn sm" data-act="payplan">${(q.payments||[]).length?'Rehacer plan de pagos':'Crear plan de pagos'}</button><button class="btn sm pri" data-act="payadd">${ic('plus')}Añadir pago</button></h3>
+     <div class="grid" style="margin-bottom:10px">${F({l:'Primeros gastos de cancelación (deciden el depósito)',t:'money',w:6},'firstCancel',q.firstCancel,q)}<div class="fld" style="grid-column:span 6"><span>Depósito según condiciones</span><div class="hint" style="margin:6px 0 0">${esc(depositRule(q.firstCancel))}. Resto: 1 mes antes del viaje. El cliente paga directamente a ${esc(hostAg())}; aquí solo llevas el control para avisarle a tiempo.</div></div></div>
+     <div data-live="paybox"></div>${pays||'<div class="hint">Aún no hay pagos. «Crear plan de pagos» calcula el depósito y el resto con las condiciones de pago.</div>'}</div>
+  ${(()=>{const comc=`<div class="card"><h3>Tu comisión <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· solo para ti</span></h3><div class="grid">
+     ${F({l:'Comisión de la agencia (sin IVA)',t:'money',w:4},'commission',q.commission,q)}${F({l:'IVA de la comisión',t:'money',w:4},'commissionVat',q.commissionVat,q)}${F({l:'Tu parte (%)'+(has(S.settings.agentShare)?' · por defecto '+S.settings.agentShare+' %':''),t:'number',w:4},'agentShare',q.agentShare)}
+     ${F({l:'Fecha prevista de cobro',t:'date',w:4},'comDue',comDue(q))}${F({l:q.comPaid?'Tu parte cobrada':'¿Has cobrado tu parte?',t:'check',w:4},'comPaid',q.comPaid)}${F({l:'Fecha en que la cobraste',t:'date',w:4},'comPaidDate',q.comPaidDate)}</div>
+     <div data-live="profitbox"></div>
+     <div class="hint">El proveedor paga la comisión a ${esc(hostAg())} unos 60 días después del viaje y ${esc(hostAg())} te paga tu parte. ${has(S.settings.agentShare)?'':'Pon tu porcentaje en <a href="#/settings" style="color:var(--bur)">Ajustes</a> para que la app calcule tu parte.'}</div></div>`;
+    const cc=cancelCard(q);return`<div class="two" style="margin-bottom:18px">${comc}${cc||'<div></div>'}</div>`})()}
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Lista de tareas<span style="flex:1"></span>
      <button class="btn sm" data-act="taskdefaults">${(q.tasks||[]).length?'Añadir las tareas típicas que falten':'Crear tareas típicas'}</button><button class="btn sm pri" data-act="taskadd">${ic('plus')}Añadir tarea</button></h3>
      ${tasks||'<div class="hint">Sin tareas. «Crear tareas típicas» prepara la lista según el destino y las fechas: restaurantes, documentación, check-in, mensajes…</div>'}</div>
-  <div class="two" style="margin-bottom:18px">
-   <div class="card"><h3>Coste y beneficio <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· solo para ti</span></h3><div class="grid">
-     ${F({l:'Lo que pagas al proveedor',t:'money',w:6},'costTotal',q.costTotal,q)}${F({l:'Comisión que te paga el proveedor',t:'money',w:6},'commission',q.commission,q)}</div>
-     <div data-live="profitbox"></div>
-     <div class="hint">Rellena lo que corresponda: si vendes con margen, el coste; si el proveedor te paga comisión, la comisión.</div></div>
+  <div style="margin-bottom:18px">
    <div class="card"><h3>Documentación de viaje</h3><div class="grid">${F({l:'Localizadores para el cliente (uno por línea; salen en la documentación)',t:'textarea',rows:5,ph:'Hotel Disney: 12345678\nVueling: ABC123\nSeguro: 52M004'},'bookingRefs',q.bookingRefs)}</div>
      <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 12px">PDF para entregar al cliente antes de salir: vuelos, hotel, entradas, restaurantes e itinerario, con los localizadores y tu contacto. Sin precios ni condiciones.</p>
      <button class="btn" data-act="traveldl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="travelshare">${ic('share')}Compartir documentación</button></div>
@@ -1712,10 +1744,10 @@ function tabBook(q){
   <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>k!=='cumple').map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
      <div class="hint">Puedes cambiar los textos en Ajustes → Plantillas de mensajes.</div></div>`}
 LIVE.paybox=()=>{const q=S.cur,p=payState(q),cur=q.currency;
-  return`<div class="pstat"><div><span>Total del viaje</span><b>${money(p.total,cur)}</b></div><div><span>Cobrado</span><b class="g">${money(p.paid,cur)}</b></div><div><span>Pendiente</span><b class="${p.pending>0?'r':'g'}">${money(p.pending,cur)}</b></div></div>
-  ${p.next?`<div class="hint" style="margin:0 0 10px">Próximo cobro: <b>${money(num(p.next.amount),cur)}</b> antes del <b>${fD(p.next.due)}</b>.</div>`:''}`};
+  return`<div class="pstat"><div><span>Total del viaje</span><b>${money(p.total,cur)}</b></div><div><span>Pagado</span><b class="g">${money(p.paid,cur)}</b></div><div><span>Pendiente</span><b class="${p.pending>0?'r':'g'}">${money(p.pending,cur)}</b></div></div>
+  ${p.next?`<div class="hint" style="margin:0 0 10px">Próximo pago del cliente: <b>${money(num(p.next.amount),cur)}</b> antes del <b>${fD(p.next.due)}</b>.</div>`:''}`};
 LIVE.profitbox=()=>{const q=S.cur,p=profitOf(q),cur=q.currency;if(!p.has)return'';
-  return`<div class="pstat" style="margin-top:12px"><div><span>Precio al cliente</span><b>${money(p.total,cur)}</b></div><div><span>Tu beneficio</span><b class="${p.profit>=0?'g':'r'}">${money(p.profit,cur)}</b></div><div><span>Margen</span><b>${p.total?Math.round(p.profit/p.total*1000)/10+' %':'—'}</b></div></div>`};
+  return`<div class="pstat" style="margin-top:12px"><div><span>Comisión de la agencia</span><b>${money(p.com,cur)}</b></div><div><span>Tu parte${p.share!=null?' ('+p.share+' %)':''}</span><b class="g">${p.known?money(p.profit,cur):'—'}</b></div><div><span>Estado</span><b class="${q.comPaid?'g':''}" style="font-size:14px">${q.comPaid?'Cobrada ✓':comDue(q)?'Prevista '+fD(comDue(q)):'Pendiente'}</b></div></div>`};
 
 /* ---------- Cumpleaños ---------- */
 function parseBdays(c){return String(c.bdays||'').split('\n').map(l=>{const m=l.trim().match(/^(.*?)[\s:,–-]*(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\s*$/);if(!m)return null;
@@ -1727,15 +1759,21 @@ function avisos(){const t=todayISO(),L=[];
   for(const q of S.quotes){if(q.status!=='aceptada')continue;
     (q.tasks||[]).forEach(x=>{if(!x.done&&x.due&&x.due<=addDays(t,7))L.push({k:'task',q,x,due:x.due})});
     (q.payments||[]).forEach(p=>{if(!p.paid&&p.due&&p.due<=addDays(t,14))L.push({k:'pay',q,x:p,due:p.due})})}
+  for(const q of S.quotes){if(q.status!=='aceptada'||!q.startDate||q.startDate<=t)continue;const nx=cancelNext(q);if(nx&&nx.from<=addDays(t,10))L.push({k:'cancel',q,x:nx,now:cancelNow(q),due:nx.from})}
+  for(const q of S.quotes){if(q.status!=='aceptada'||q.comPaid||!has(q.commission))continue;const d=comDue(q);if(d&&d<=addDays(t,7))L.push({k:'com',q,due:d})}
+  if(backupDue())L.push({k:'backup',due:t});
   for(const c of S.clients)parseBdays(c).forEach(b=>{const n=nextBday(b);if(n.iso<=addDays(t,14))L.push({k:'bday',c,b,due:n.iso,age:n.age})});
   return L.sort((a,b)=>a.due.localeCompare(b.due))}
 const avisoUrgent=()=>avisos().filter(a=>a.due<=todayISO()).length;
 function whenTxt(iso){const n=daysBetween(todayISO(),iso);return n<0?`Venció hace ${-n} día${n<-1?'s':''}`:n===0?'Hoy':n===1?'Mañana':`En ${n} días`}
 function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='bday'){const who=a.b.name;return`<div class="av ${cls}"><div class="avi">🎂</div><div class="avt"><b>Cumpleaños de ${esc(who)}</b>${a.age?` · cumple ${a.age}`:''}<span>${esc(a.c.name)} · ${fDlong(a.due,{day:'numeric',month:'long'})}</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb">${msgButtons('cumple',null,{client:a.c,who:who.split(' ')[0]})}</div></div>`}
+  if(a.k==='backup'){const lb=S.settings.lastBackup;return`<div class="av ${cls}"><div class="avi">💾</div><div class="avt"><b>Haz una copia de seguridad</b><span>${lb?'Última copia: '+fD(lb):'Aún no has hecho ninguna copia'}. Tus datos solo están en este dispositivo: guárdala en iCloud Drive.</span></div><div class="avw">Esta semana</div><div class="avb"><button class="btn sm pri" data-act="export">${ic('save')}Guardar copia</button></div></div>`}
+  if(a.k==='com'){const q=a.q,p=profitOf(q);return`<div class="av ${cls}"><div class="avi">💰</div><div class="avt"><b>Comisión por cobrar: ${p.known?money(p.profit,q.currency)+' (tu parte)':money(p.com,q.currency)+' (de la agencia)'}</b><span>${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · viaje terminado el ${fD(q.endDate||q.startDate)}. Comprueba si ${esc(hostAg())} te ha pagado tu parte.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><button class="btn sm pri" data-act="comdone" data-q="${q.id}">${ic('check')}Cobrada</button></div></div>`}
+  if(a.k==='cancel'){const q=a.q;return`<div class="av ${cls}"><div class="avi">⚠️</div><div class="avt"><b>Suben los gastos de cancelación: ${money(a.now,q.currency)} → ${money(num(a.x.amount),q.currency)}</b><span>${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · desde el ${fDlong(a.due,{day:'numeric',month:'long'})}. Confirma con el cliente antes de esa fecha.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><a class="btn sm" href="#/q/${q.id}/book">Ver reserva</a></div></div>`}
   const q=a.q,cl=clientName(q),head=`<span>${esc(cl||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a></span>`;
-  if(a.k==='pay'){const txt=fillMsg('pago',q,{pay:a.x});return`<div class="av ${cls}"><div class="avi">💶</div><div class="avt"><b>Cobro: ${money(num(a.x.amount),q.currency)} · ${esc(a.x.concept||'Pago')}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
-    <div class="avb"><button class="btn sm pri" data-act="avpaid" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Cobrado</button><a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Recordar</a></div></div>`}
+  if(a.k==='pay'){const txt=fillMsg('pago',q,{pay:a.x});return`<div class="av ${cls}"><div class="avi">💶</div><div class="avt"><b>Pago del cliente: ${money(num(a.x.amount),q.currency)} · ${esc(a.x.concept||'Pago')}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
+    <div class="avb"><button class="btn sm pri" data-act="avpaid" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Pagado</button><a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Recordar</a></div></div>`}
   return`<div class="av ${cls}"><div class="avi">✅</div><div class="avt"><b>${esc(a.x.text)}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
     <div class="avb"><button class="btn sm pri" data-act="avdone" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Hecho</button>${a.x.msg&&clientOf(q)?`<a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,fillMsg(a.x.msg,q)))}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a>`:''}</div></div>`}
 
@@ -1754,7 +1792,7 @@ function viewHome(){
   const conv=sent.length?Math.round(created.filter(q=>q.status==='aceptada').length/sent.length*100):null;
   const sales=sumCur(accY.map(q=>[calc(q).total,q.currency]));
   const withP=accY.filter(q=>profitOf(q).has);const prof=sumCur(withP.map(q=>[profitOf(q).profit,q.currency]));
-  const pend=sumCur(acc.filter(q=>(q.payments||[]).length&&bookInfo(q).k!=='past').map(q=>[payState(q).pending,q.currency]));
+  const comP=acc.filter(q=>has(q.commission)&&!q.comPaid);const pend=sumCur(comP.map(q=>[profitOf(q).profit,q.currency]));const nextCom=comP.map(comDue).filter(Boolean).sort()[0];
   const main=s.defaultCurrency||'EUR';
   const months=Array.from({length:12},(_,i)=>{const mm=String(i+1).padStart(2,'0');const qs=accY.filter(q=>accAt(q).slice(5,7)===mm&&(q.currency||'EUR')===main);
     return{i,v:qs.reduce((a,q)=>a+calc(q).total,0),n:qs.length,p:qs.filter(q=>profitOf(q).has).reduce((a,q)=>a+profitOf(q).profit,0)}});
@@ -1765,19 +1803,19 @@ function viewHome(){
   const years=[...new Set([new Date().getFullYear(),...S.quotes.map(q=>+String(q.createdAt||'').slice(0,4)).filter(Boolean),...acc.map(q=>+accAt(q).slice(0,4)).filter(Boolean)])].sort((a,b)=>b-a);
   const hi=new Date().getHours();
   return`<div class="top"><h1 class="pt">${hi<14?'¡Buenos días':hi<21?'¡Buenas tardes':'¡Buenas noches'}${s.ownerName?', '+esc(s.ownerName):''}! ✨</h1><div class="sp"></div><span class="muted hdate">${fDlong(t,{weekday:'long',day:'numeric',month:'long'})}</span><button class="btn pri" data-act="newquote">${ic('plus')}Nueva cotización</button></div>
-  <div class="card" style="margin-bottom:18px"><h3>Avisos <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· tareas de los próximos 7 días, cobros de los próximos 14 días y cumpleaños</span></h3>
+  <div class="card" style="margin-bottom:18px"><h3>Avisos <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· tareas, pagos de clientes, comisiones, gastos de cancelación, cumpleaños y copia de seguridad</span></h3>
     ${av.length?av.slice(0,8).map(avisoRow).join('')+(av.length>8?`<details class="tbl" style="margin-top:10px"><summary>Ver ${av.length-8} aviso(s) más</summary>${av.slice(8).map(avisoRow).join('')}</details>`:''):'<div class="hint" style="margin:0">Todo al día. No hay nada pendiente para los próximos días ✨</div>'}</div>
   ${up.length?`<div class="card" style="margin-bottom:18px"><h3 style="display:flex">Próximos viajes<span style="flex:1"></span><a class="btn sm" href="#/bookings">Ver todas las reservas</a></h3><div class="upl">${up.map(q=>{const b=bookInfo(q),p=payState(q);return`<a class="up" href="#/q/${q.id}/book"><span class="upd ${b.cls}">${esc(b.txt)}</span><b>${esc(clientName(q)||q.title)}</b><span>${esc(q.destination||'')} · ${fD(q.startDate)}</span>${p.count&&p.pending>0?`<span class="r">Pendiente ${money(p.pending,q.currency)}</span>`:p.count?'<span class="g">Pagado ✓</span>':''}</a>`}).join('')}</div></div>`:''}
   <div class="top" style="margin-top:6px"><h1 class="pt" style="font-size:30px">Tu negocio</h1><div class="sp"></div><select class="in" id="homeyear" style="width:120px">${years.map(v=>`<option ${v==homeYear?'selected':''}>${v}</option>`).join('')}</select></div>
   <div class="kpis">
     <div class="kpi"><span>Ventas (reservas aceptadas)</span><b>${fmtCur(sales)}</b><i>${accY.length} reserva${accY.length===1?'':'s'}</i></div>
-    <div class="kpi"><span>Tu beneficio</span><b>${withP.length?fmtCur(prof):'—'}</b><i>${withP.length?`${withP.length} de ${accY.length} con coste o comisión anotados`:'Anota el coste o la comisión en «Reserva y pagos»'}</i></div>
+    <div class="kpi"><span>Tu comisión</span><b>${withP.length?fmtCur(prof):'—'}</b><i>${!withP.length?'Se rellena al importar la proforma de Iberotours':withP.some(q=>!profitOf(q).known)?'Pon tu % en Ajustes para ver tu parte':`${withP.length} de ${accY.length} reservas con comisión`}</i></div>
     <div class="kpi"><span>Cotizaciones</span><b>${created.length}</b><i>${sent.length} enviadas · ${conv==null?'—':conv+' % aceptadas'}</i></div>
-    <div class="kpi"><span>Pendiente de cobrar</span><b>${fmtCur(pend)}</b><i>de los viajes reservados</i></div>
+    <div class="kpi"><span>Comisiones por cobrar</span><b>${fmtCur(pend)}</b><i>${comP.length?`${comP.length} viaje${comP.length>1?'s':''}${nextCom?' · la próxima hacia el '+fD(nextCom):''}`:'Ninguna pendiente'}</i></div>
   </div>
   <div class="two">
    <div class="card"><h3>Ventas por mes · ${y}</h3>
-     <div class="bars" role="img" aria-label="Ventas por mes">${months.map(m=>`<div class="bar" tabindex="0"><div class="bv" style="height:${m.v?Math.max(3,m.v/mx*100):0}%"></div><em>${MONTHS[m.i].slice(0,3)}</em><div class="tip"><b>${cap(MONTHS[m.i])}</b><br>${money(m.v,main)} · ${m.n} reserva${m.n===1?'':'s'}${m.p?'<br>Beneficio: '+money(m.p,main):''}</div></div>`).join('')}</div>
+     <div class="bars" role="img" aria-label="Ventas por mes">${months.map(m=>`<div class="bar" tabindex="0"><div class="bv" style="height:${m.v?Math.max(3,m.v/mx*100):0}%"></div><em>${MONTHS[m.i].slice(0,3)}</em><div class="tip"><b>${cap(MONTHS[m.i])}</b><br>${money(m.v,main)} · ${m.n} reserva${m.n===1?'':'s'}${m.p?'<br>Tu comisión: '+money(m.p,main):''}</div></div>`).join('')}</div>
      <details class="tbl"><summary>Ver en tabla</summary><table>${months.filter(m=>m.n).map(m=>`<tr><td>${cap(MONTHS[m.i])}</td><td>${m.n}</td><td>${money(m.v,main)}</td></tr>`).join('')||'<tr><td class="muted">Sin ventas este año</td></tr>'}</table></details>
      ${otherCur?`<div class="hint">La gráfica muestra solo las ventas en ${main}.</div>`:''}</div>
    <div class="card"><h3>Destinos más vendidos · ${y}</h3>
@@ -1792,11 +1830,24 @@ function travelChecklist(q){const L=['DNI o pasaporte en vigor de todos los viaj
   L.push('Tarjeta sanitaria y seguro de viaje','Cargador, batería externa y adaptador de enchufe si hace falta','Calzado cómodo, chubasquero y crema solar');
   return L}
 
+/* ================= Gastos de cancelación y copia de seguridad ================= */
+/* ---- Gastos de cancelación ---- */
+function cancelNow(q,t=todayISO()){const c=(q.cancel||[]).find(x=>x.from<=t&&t<=x.to);return c?num(c.amount):0}
+function cancelNext(q,t=todayISO()){const now=cancelNow(q,t);return(q.cancel||[]).filter(x=>x.from>t&&num(x.amount)>now).sort((a,b)=>a.from.localeCompare(b.from))[0]||null}
+function cancelCard(q){if(!(q.cancel||[]).length)return'';const t=todayISO(),cur=q.currency,nx=cancelNext(q);
+  return`<div class="card"><h3>Gastos de cancelación</h3><table class="ctbl">${q.cancel.map(c=>`<tr class="${c.from<=t&&t<=c.to?'now':c.to<t?'past':''}"><td>${fD(c.from)} – ${fD(c.to)}</td><td>${num(c.amount)?money(num(c.amount),cur):'Sin gastos'}</td></tr>`).join('')}</table>
+   <div class="hint">${nx?`⚠️ El <b>${fD(nx.from)}</b> suben a <b>${money(num(nx.amount),cur)}</b>. Te avisaré en Inicio 10 días antes.`:'La fila marcada es la que se aplica hoy.'}</div></div>`}
+
+/* ---- Copia de seguridad ---- */
+function backupDue(){const s=S.settings;return S.quotes.length>0&&(!s.lastBackup||s.lastBackup<=addDays(todayISO(),-7))}
+
 /* ================= Arranque ================= */
 (async function init(){
   try{await DB.open()}catch(e){document.body.innerHTML='<p style="padding:40px">No se pudo abrir el almacenamiento local de este navegador.</p>';return}
   const st=await DB.get('meta','settings');if(st)S.settings={...clone(DEFAULT_SETTINGS),...st.value};
-  S.quotes=(await DB.all('quotes')).map(migrate);S.clients=await DB.all('clients');await reqLoad();
+  if(['Depósito del 30 % para confirmar la reserva. Resto 45 días antes de la salida.','Depósito para confirmar la reserva (100 € o el 50 % del total, según los gastos de cancelación), a abonar en el momento de reservar (como máximo en 24 horas). Resto del importe 5 semanas antes de la salida. No se admiten pagos fraccionados.'].includes(S.settings.defaultPayment)){S.settings.defaultPayment=DEFAULT_SETTINGS.defaultPayment;saveSettings()}
+  S.quotes=(await DB.all('quotes')).map(migrate);
+  for(const q of S.quotes)if(q.status==='aceptada'&&!has(q.agentShare)&&has(S.settings.agentShare)){q.agentShare=S.settings.agentShare;DB.put('quotes',clone(q))}S.clients=await DB.all('clients');await reqLoad();
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
   render();
