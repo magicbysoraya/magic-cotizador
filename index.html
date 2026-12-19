@@ -631,7 +631,7 @@ function renderChrome(){
   const r=route(),v=r.view==='gallery'?'settings':r.view==='q'?((S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id))?.status==='aceptada'?(bookInfo(S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id)).k==='past'?'done':'bookings'):'list'):r.view;
   const nb=reqNew(),na=avisoUrgent();
   $('#nav').innerHTML=[['home','home','Inicio'],['requests','inbox','Solicitudes'],['list','doc','Cotizaciones'],['bookings','bag','Reservas'],['done','flag','Viajes realizados'],['clients','users','Clientes'],['social','insta','Redes'],['agency','building','Agencia'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}${k==='home'&&na?`<b class="nb">${na}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.5${syncFoot()}`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.6${syncFoot()}`;
 }
 async function render(){
   const r=route();
@@ -2615,7 +2615,7 @@ function socTodayCard(){if(!S.social)return'';const t=todayISO(),w=socWd(t),wk=S
 function socHoy(){const t=todayISO(),w=socWd(t),wk=S.social.week[w],sug=socSuggest(),mon=socMonday(t),wp=socWeekPub(mon),tg=+S.social.weekTarget||4,streak=socStreak();
   const next=S.social.posts.filter(p=>p.date>t&&p.date<=addDays(t,7)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const keyd=socUpcomingDates(45);
-  return`<div class="kpis"><div class="kpi"><span>Racha de constancia</span><b>🔥 ${streak} semana${streak===1?'':'s'}</b><i>Semanas seguidas con ${tg} o más publicaciones</i></div>
+  return`${planCard()}<div class="kpis"><div class="kpi"><span>Racha de constancia</span><b>🔥 ${streak} semana${streak===1?'':'s'}</b><i>Semanas seguidas con ${tg} o más publicaciones</i></div>
    <div class="kpi"><span>Esta semana</span><b>${wp} / ${tg}</b><i>${wp>=tg?'¡Objetivo cumplido! ✨':`Te faltan ${tg-wp} para mantener la racha`}</i></div>
    <div class="kpi"><span>Programadas próximos 7 días</span><b>${next.length}</b><i>${next.filter(p=>p.status==='idea').length} aún en idea</i></div>
    <div class="kpi"><span>Testimonios guardados</span><b>${(S.social.testis||[]).length}</b><i>${(S.social.testis||[]).filter(x=>x.ok&&!x.used).length} sin usar</i></div></div>
@@ -3091,9 +3091,77 @@ async function negAct(a,b){
     case'expcsv':await saveOrShare(new Blob([expCSV(agYear)],{type:'text/csv;charset=utf-8'}),`Ingresos y gastos ${agYear}.csv`,'text/csv');return true;
     case'goaledit':{const e=b.closest('.card').querySelector('.goaled');e.style.display=e.style.display==='none'?'':'none';return true}
     case'goalok':render();toast('Objetivos guardados ✨');return true;
-    case'carousel':carOpen(b.dataset.id);return true}
+    case'carousel':carOpen(b.dataset.id);return true;
+    case'planload':planOpen();return true;
+    case'plannums':await planCopyNums();return true}
   return false}
 document.head.insertAdjacentHTML('beforeend',`<style>.carprev{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:52vh;overflow:auto}.carprev img{width:100%;border-radius:6px;box-shadow:0 1px 4px #0002}.chip.on{background:var(--bur);color:#fff;border-color:var(--bur)}</style>`);
+
+/* ================= Plan semanal preparado por Claude ================= */
+const PLAN_FMT={reel:'Reel',carrusel:'Carrusel',foto:'Foto',stories:'Stories',historias:'Stories'};
+const PLAN_CAT={inspira:'inspira',emociona:'inspira',inspiracion:'inspira',ensena:'ensena',educa:'ensena',vende:'vende',venta:'vende',servicios:'vende'};
+let planPending=null;
+function planParse(txt){let s=String(txt||'').trim();const a=s.indexOf('{'),z=s.lastIndexOf('}');if(a<0||z<a)throw new Error('No encuentro el plan en el texto pegado');s=s.slice(a,z+1);
+  let d;try{d=JSON.parse(s)}catch(e){try{d=JSON.parse(s.replace(/[\u201C\u201D\u201E]/g,'"').replace(/[\u2018\u2019]/g,"'"))}catch(e2){throw new Error('El plan está incompleto. Copia el bloque entero, desde la primera { hasta la última }')}}
+  const L=d.publicaciones||d.posts;if(!Array.isArray(L)||!L.length)throw new Error('El plan no tiene publicaciones');
+  const iso=/^\d{4}-\d{2}-\d{2}$/;
+  const posts=L.map((x,i)=>{const f=String(x.fecha||x.date||'');if(!iso.test(f))throw new Error(`La publicación ${i+1} no tiene una fecha válida`);
+    return{date:f,time:/^\d{1,2}:\d{2}$/.test(x.hora||'')?String(x.hora).padStart(5,'0'):'20:30',fmt:PLAN_FMT[sNorm(x.formato||'')]||'Reel',cat:PLAN_CAT[sNorm(x.tipo||'').replace(/\s.*/,'')]||'inspira',
+      title:x.tema||x.titulo||'',hook:x.gancho||'',body:x.guion||x.desarrollo||'',screen:x.pantalla||x.texto_pantalla||'',cta:x.cta||x.llamada||'',
+      caption:[x.descripcion||'',x.hashtags||''].filter(Boolean).join('\n\n'),audio:x.audio||'',notes:[x.porque?'Por qué: '+x.porque:'',x.notas||''].filter(Boolean).join('\n')}}).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const from=d.semana&&iso.test(d.semana)?d.semana:posts[0].date,to=posts[posts.length-1].date>addDays(from,6)?posts[posts.length-1].date:addDays(from,6);
+  const stories=(d.stories||d.historias||[]).map(x=>({date:x.fecha||x.dia||'',items:(x.ideas||x.items||[]).map(String)})).filter(x=>iso.test(x.date));
+  return{id:d.id||('plan-'+from),from,to,title:d.titulo||`Plan de la semana del ${fD(from)}`,analysis:d.analisis||'',keys:(d.claves||[]).map(String),horarios:d.horarios||'',stories,posts}}
+function planOpen(){$('.modal.plan')?.remove();const m=document.createElement('div');m.className='modal plan';
+  m.innerHTML=`<div class="mbox" style="max-width:720px"><h3>Cargar el plan de la semana</h3>
+   <p class="muted" style="margin:0 0 10px;line-height:1.5">Pega aquí el plan que te ha preparado Claude (el bloque que empieza por <b>{</b>) o abre el archivo.</p>
+   <textarea class="in" id="plantxt" rows="7" placeholder='{"magicplan":1, "semana":"…", "publicaciones":[…]}' style="width:100%;font:13px ui-monospace,Menlo,monospace"></textarea>
+   <div class="rbtns" style="margin-top:10px"><button class="btn pri" data-plan="paste">${ic('copy')}Pegar y revisar</button><button class="btn" data-plan="read">Revisar lo escrito</button><button class="btn" data-plan="file">${ic('upload')}Abrir archivo…</button><button class="btn" data-plan="close">Cerrar</button></div>
+   <input type="file" id="planfile" accept=".json,.txt,application/json,text/plain" style="display:none"><div class="planprev"></div></div>`;
+  document.body.appendChild(m);
+  const show=txt=>{try{planPending=planParse(txt);planPreview(m)}catch(e){$('.planprev',m).innerHTML=`<div class="hint" style="color:var(--red)">⚠️ ${esc(e.message)}</div>`}};
+  m.addEventListener('click',async e=>{const b=e.target.closest('[data-plan]');if(e.target===m||b?.dataset.plan==='close'){m.remove();return}if(!b)return;const k=b.dataset.plan;
+    if(k==='paste'){try{const t=await navigator.clipboard.readText();$('#plantxt',m).value=t;show(t)}catch(_){toast('Mantén pulsado el recuadro y elige «Pegar»',4000);$('#plantxt',m).focus()}}
+    if(k==='read')show($('#plantxt',m).value);
+    if(k==='file'){const fp=$('#planfile',m);fp.value='';fp.onchange=async()=>{const f=fp.files[0];if(f){const t=await f.text();$('#plantxt',m).value=t;show(t)}};fp.click()}
+    if(k==='ok')await planApply(m)});
+  $('#plantxt',m).addEventListener('input',e=>{const v=e.target.value.trim();if(v.endsWith('}'))show(v)})}
+function planPreview(m){const P=planPending,clash=S.social.posts.filter(p=>p.date>=P.from&&p.date<=P.to&&p.status==='idea'&&p.planId!==P.id&&!p.star&&!has(p.hook)&&!has(p.body));
+  const again=S.social.posts.filter(p=>p.planId===P.id);
+  $('.planprev',m).innerHTML=`<div class="card" style="margin-top:12px;box-shadow:none"><h3 style="margin-bottom:4px">${esc(P.title)}</h3><div class="muted" style="font-size:13px">Del ${fD(P.from)} al ${fD(P.to)} · ${P.posts.length} publicaciones${P.stories.length?` · Stories para ${P.stories.length} días`:''}</div>
+   ${P.posts.map(p=>`<div class="sprow" style="cursor:default"><span class="sdot" style="background:${SOC_CATS[p.cat].c}"></span><b>${esc(cap(fDlong(p.date,{weekday:'short',day:'numeric'})))} ${esc(p.time)}</b><span class="spt">${esc(p.title||p.hook)}</span><span class="muted">${esc(p.fmt)} · ${SOC_CATS[p.cat].s}</span></div>`).join('')}
+   ${again.length?`<div class="hint">Ya cargaste este plan antes: se sustituirán sus ${again.length} publicaciones (las que ya hayas grabado o publicado se conservan).</div>`:''}
+   ${clash.length?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="planclean" checked> Quitar las ${clash.length} ideas sin empezar que ya había en esos días (las del plan de 30 días)</label>`:''}
+   <div class="rbtns" style="margin-top:12px"><button class="btn pri" data-plan="ok">${ic('check')}Añadir al calendario</button></div></div>`}
+async function planApply(m){const P=planPending;if(!P)return;const clean=$('#planclean',m)?.checked;
+  S.social.posts=S.social.posts.filter(p=>{if(p.planId===P.id)return p.status!=='idea';if(clean&&p.date>=P.from&&p.date<=P.to&&p.status==='idea'&&!p.star&&!has(p.hook)&&!has(p.body))return false;return true});
+  P.posts.forEach(x=>S.social.posts.push(socNewPost({...x,planId:P.id})));
+  S.social.plans=(S.social.plans||[]).filter(x=>x.id!==P.id);S.social.plans.push({id:P.id,from:P.from,to:P.to,title:P.title,analysis:P.analysis,keys:P.keys,horarios:P.horarios,stories:P.stories,loadedAt:new Date().toISOString()});
+  S.social.plans=S.social.plans.sort((a,b)=>a.from.localeCompare(b.from)).slice(-12);
+  await socSave(true);m.remove();planPending=null;go('#/social/hoy');render();toast(`¡Plan cargado! ✨ ${P.posts.length} publicaciones en tu calendario`,5000)}
+function planCurrent(){const t=todayISO(),L=S.social.plans||[];return L.find(p=>p.from<=t&&p.to>=t)||L.filter(p=>p.from>t).sort((a,b)=>a.from.localeCompare(b.from))[0]}
+function planCard(){const P=planCurrent(),t=todayISO();const st=P?.stories.find(s=>s.date===t);
+  return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">🧭 Tu plan de la semana<span style="flex:1"></span><button class="btn sm" data-act="plannums">${ic('copy')}Copiar mis números</button><button class="btn sm pri" data-act="planload">${ic('upload')}Cargar plan</button></h3>
+   ${P?`<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(P.title)} · del ${fD(P.from)} al ${fD(P.to)}${P.from>t?' · empieza pronto':''}</div>
+     ${st?`<div class="sidea" style="margin-bottom:8px"><span class="se">📱</span><div><b>Stories de hoy</b><span>${st.items.map(esc).join(' · ')}</span></div></div>`:''}
+     ${P.keys.length?`<ul class="pkeys">${P.keys.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
+     ${P.analysis||P.horarios?`<details><summary class="muted" style="cursor:pointer">Ver el análisis completo</summary><div class="panal">${P.horarios?`<p><b>Horarios:</b> ${esc(P.horarios)}</p>`:''}${esc(P.analysis).replace(/\n/g,'<br>')}</div></details>`:''}`
+   :`<div class="hint" style="margin:0">Pídele a Claude «Plan de la semana» y pega aquí lo que te dé con «Cargar plan». Antes pulsa «Copiar mis números» y pégaselo también: así el plan se adapta a lo que te funciona.</div>`}</div>`}
+function planNumbers(){const t=todayISO(),from=addDays(t,-35),s=S.social,lines=[];
+  lines.push(`MIS NÚMEROS DE INSTAGRAM${S.settings.instagram?" ("+S.settings.instagram+")":""} · ${fD(t)}`,`Objetivo: ${s.weekTarget||4} publicaciones por semana.`,'');
+  const st=(s.stats||[]).slice().sort((a,b)=>a.week.localeCompare(b.week)).slice(-8);
+  if(st.length){lines.push('Semanas (seguidores, visualizaciones, guardados, compartidos, comentarios, mensajes):');st.forEach(x=>lines.push(`- ${fD(x.week)}: ${SOC_MET.map(m=>`${m[1]} ${x[m[0]]??'—'}`).join(', ')}`));lines.push('')}
+  else lines.push('Aún no he apuntado números semanales.','');
+  const ps=s.posts.filter(p=>p.date>=from&&p.date<=t).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  if(ps.length){lines.push('Publicaciones de las últimas 5 semanas (⭐ = funcionó bien):');ps.forEach(p=>lines.push(`- ${fD(p.date)} ${p.time} · ${p.fmt} · ${SOC_CATS[p.cat]?.s||''} · ${SOC_ST[p.status]?.l||''}${p.star?' · ⭐':''} · ${socTitle(p)}`));lines.push('')}
+  const pub=ps.filter(p=>p.status==='publicado');if(ps.length)lines.push(`Publicadas: ${pub.length} de ${ps.length} planificadas.`,'');
+  const stars=s.posts.filter(p=>p.star).slice(-10);if(stars.length){lines.push('Las que mejor han funcionado:');stars.forEach(p=>lines.push(`- ${p.fmt} · ${socTitle(p)}${p.hook?' · gancho: «'+p.hook+'»':''}`));lines.push('')}
+  const insta=S.clients.filter(c=>c.source==='Instagram');if(insta.length)lines.push(`Clientes que llegaron por Instagram: ${insta.length} (${S.quotes.filter(q=>q.status==='aceptada'&&insta.some(c=>c.id===q.clientId)).length} reservas).`);
+  const up=S.quotes.filter(q=>q.status==='aceptada'&&q.startDate>=t).length;lines.push(`Viajes de clientes en marcha: ${up}.`);
+  lines.push('','Prepárame el plan de la semana que viene.');return lines.join('\n')}
+async function planCopyNums(){const txt=planNumbers();try{await navigator.clipboard.writeText(txt);toast('Números copiados ✨ Pégaselos a Claude junto con «Plan de la semana»',5000)}
+  catch(_){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="mbox"><h3>Tus números</h3><textarea class="in" rows="12" style="width:100%">${esc(txt)}</textarea><div class="rbtns" style="margin-top:10px"><button class="btn" onclick="this.closest('.modal').remove()">Cerrar</button></div></div>`;document.body.appendChild(m);m.querySelector('textarea').select()}}
+document.head.insertAdjacentHTML('beforeend',`<style>.pkeys{margin:4px 0 8px;padding-left:20px;line-height:1.55;font-size:14px}.panal{font-size:13.5px;line-height:1.6;margin-top:8px;color:var(--ink,#3b2a2f)}</style>`);
 
 /* ================= Arranque ================= */
 (async function init(){
