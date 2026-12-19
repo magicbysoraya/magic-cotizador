@@ -612,9 +612,9 @@ function imgField(path,val,small){
     <div class="imgbtns"><button class="btn sm" data-imgact="upload" data-path="${path}">Subir…</button><button class="btn sm" data-imgact="paste" data-path="${path}">Pegar</button>${val?`<button class="btn sm danger" data-imgact="remove" data-path="${path}">Quitar</button>`:''}</div>`;
 }
 function scopeObj(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc.startsWith('post:'))return socPost(sc.slice(5))}
+  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5))}
 function afterScopeChange(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else{const c=scopeObj(el);if(c)saveClient(c)}}
+  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
 async function setImage(el,path,blob){
   try{const obj=scopeObj(el);const data=await compressImage(blob,path==='logo'?1000:S.gallery.includes(obj)?1400:1800);setPath(obj,path,data);afterScopeChange(el);const ga=obj===S.cur&&galAutoAdd(path,data);if(S.cur&&obj===S.cur)await flush();render();toast(ga?'Imagen añadida y guardada en tu galería ✨':'Imagen añadida')}
   catch(e){toast('No se pudo leer la imagen')}
@@ -631,7 +631,7 @@ function renderChrome(){
   const r=route(),v=r.view==='gallery'?'settings':r.view==='q'?((S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id))?.status==='aceptada'?(bookInfo(S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id)).k==='past'?'done':'bookings'):'list'):r.view;
   const nb=reqNew(),na=avisoUrgent();
   $('#nav').innerHTML=[['home','home','Inicio'],['requests','inbox','Solicitudes'],['list','doc','Cotizaciones'],['bookings','bag','Reservas'],['done','flag','Viajes realizados'],['clients','users','Clientes'],['social','insta','Redes'],['agency','building','Agencia'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}${k==='home'&&na?`<b class="nb">${na}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.4`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.5${syncFoot()}`;
 }
 async function render(){
   const r=route();
@@ -751,6 +751,7 @@ function tabGeneral(q){
   return`<div class="card" style="margin-bottom:18px"><div class="grid">
     ${F({l:'Título del viaje',w:8,ph:'Ej.: La magia de Disneyland Paris en familia'},'title',q.title)}
     ${F({l:'Estado',t:'select',w:4,o:Object.entries(STATUS)},'status',q.status)}
+    ${q.status==='rechazada'?F({l:'¿Por qué no reservó?',t:'select',w:12,o:[['','— Elige el motivo —'],...LOST_R.map(x=>[x,x])]},'lostReason',q.lostReason):''}
     ${F({l:'Destino Disney',t:'select',w:6,o:[['','— Elige destino —'],...Object.entries(DESTS).map(([k,v])=>[k,v.l])]},'dest',q.dest)}
     ${F({l:'Destino (texto que aparece en el PDF)',w:6,ph:'Ej.: Disneyland Paris + París'},'destination',q.destination)}
     <label class="fld" style="grid-column:span 8"><span>Cliente</span><div style="display:flex;gap:8px"><select data-b="clientId" class="in">${cl}</select><button class="btn sm" data-act="quickclient" style="flex:none">${ic('plus')}Nuevo</button></div></label>
@@ -848,7 +849,8 @@ function viewSettings(){
   </div></div></div>
   <div class="card" style="margin-bottom:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">Galería de imágenes</h3><div class="muted" style="font-size:13px">Fotos de hoteles, restaurantes, experiencias y portadas por destino que se ponen solas en las cotizaciones · ${S.gallery.length} foto${S.gallery.length===1?'':'s'}</div></div><a class="btn pri" href="#/gallery">Abrir galería</a></div>
   ${reqSettingsCard()}
-  <div class="card"><h3>Copia de seguridad y paso de datos entre dispositivos</h3><p class="muted" style="margin:0 0 14px;line-height:1.55">Los datos se guardan solo en este dispositivo. Para pasarlos del Mac al iPad o al iPhone (o al revés), guarda una copia en iCloud Drive y restáurala en el otro dispositivo.</p>
+  ${syncCard()}
+  <div class="card"><h3>Copia de seguridad y paso de datos entre dispositivos</h3><p class="muted" style="margin:0 0 14px;line-height:1.55">${SYNC.on?'Además de la copia automática en Google Drive, puedes guardar una copia en un archivo (por ejemplo, en iCloud Drive) y restaurarla cuando quieras.':'Los datos se guardan solo en este dispositivo. Para pasarlos del Mac al iPad o al iPhone (o al revés), activa la copia automática en Google Drive o guarda una copia en iCloud Drive y restáurala en el otro dispositivo.'}</p>
     <button class="btn" data-act="export">${ic('save')}Guardar copia de seguridad</button><span class="muted" style="font-size:12.5px;margin:0 8px">${s.lastBackup?'Última copia: '+fD(s.lastBackup):'Aún no has hecho ninguna copia'}</span> <button class="btn" data-act="import">${ic('upload')}Restaurar copia…</button></div>`;
 }
 
@@ -1150,7 +1152,7 @@ function onField(e){
   if(el.dataset.b==='name'&&el.closest('[data-scope^="client:"]')){const t=el.closest('.item').querySelector('.cn');if(t)t.textContent=v}
 }
 main.addEventListener('input',onField);
-main.addEventListener('change',e=>{onField(e);if(e.target.dataset?.b==='useOptions'){render();return}
+main.addEventListener('change',e=>{onField(e);if(e.target.dataset?.b==='status'&&S.cur&&route().tab==='general')setTimeout(render,0);if(e.target.dataset?.b==='useOptions'){render();return}
   if(e.target.dataset?.b==='status'&&S.cur&&S.cur.status==='aceptada'&&!chooseOptOnAccept(S.cur)){S.cur.status='enviada';touch();render();toast('Para aceptar, indica qué opción ha elegido el cliente (A, B o C)',4000);return}
   if(e.target.dataset?.b==='status'&&S.cur){if(S.cur.status==='aceptada'){const made=onAccepted(S.cur);touch();toast('¡Enhorabuena! 🎉 Esta cotización ya está en Reservas'+(made.length?'. He preparado '+made.join(' y ')+' en «Reserva y pagos»':''),5000)}renderChrome()}if(e.target.dataset?.b==='status'&&S.cur&&S.cur.requestId){reqMark(reqForQuote(S.cur),QST2REQ[S.cur.status]);if(['aceptada','rechazada'].includes(S.cur.status))reqAutoArchive(S.cur)}if(['currency','adults','children'].includes(e.target.dataset?.b)&&route().tab==='price')render();if(route().tab==='book'&&e.target.dataset?.b==='agentShare'){render()}else if(route().tab==='book'&&e.target.dataset?.b==='firstCancel'){render()}else if(route().tab==='book'&&/^(payments|tasks|coms)\.\d+\.(paid|done|due|amount)$/.test(e.target.dataset?.b||'')){const it=getPath(S.cur,e.target.dataset.b.replace(/\.[^.]+$/,''));if(/paid$/.test(e.target.dataset.b)&&it.paid&&!it.paidDate)it.paidDate=todayISO();touch();render()}});
 document.addEventListener('input',e=>{if(e.target.id==='gsearch'){gsQ=e.target.value;const r=$('#gres');if(r)r.innerHTML=searchHTML(gsQ);return}if(e.target.id==='bookq'){bookQ=e.target.value;const pos=e.target.selectionStart;render().then(()=>{const i=$('#bookq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}});return}if(e.target.id==='listq'){listQ=e.target.value;const pos=e.target.selectionStart;render().then(()=>{const i=$('#listq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}})}});
@@ -1171,6 +1173,7 @@ main.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,q=S.cur,sec=b.dataset.sec,i=+b.dataset.i;
   if(a.startsWith('soc')){const r=await socAct(a,b);if(r){if(r!=='keep')e.preventDefault();return}}
+  if(await negAct(a,b))return;
   switch(a){
     case'reqrefresh':reqFetch(false);break;
     case'reqcreate':{reqChoose='';const it=REQ.items.find(x=>x.id===b.dataset.id);if(it)await reqCreate(it);break}
@@ -1281,7 +1284,7 @@ main.addEventListener('click',async e=>{
     case'quickclient':{const nm=prompt('Nombre del nuevo cliente:');if(!nm)return;const c={id:uid(),name:nm.trim()};S.clients.push(c);saveClient(c);q.clientId=c.id;touch();render();break}
     case'newclient':{const c={id:uid(),name:'Nuevo cliente'};S.clients.push(c);saveClient(c);render();setTimeout(()=>{const el=$(`[data-scope="client:${c.id}"] input`);el?.scrollIntoView({block:'center'});el?.select()},30);break}
     case'delclient':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!confirm(`¿Eliminar a ${c.name}? Sus cotizaciones se conservarán.`))return;await DB.del('clients',c.id);S.clients=S.clients.filter(x=>x!==c);render();break}
-    case'export':{await flush();const data={app:'magic-cotizador',version:2,exportedAt:new Date().toISOString(),settings:S.settings,clients:S.clients,quotes:S.quotes,gallery:S.gallery,templates:S.templates,social:S.social};
+    case'export':{await flush();const data={app:'magic-cotizador',version:2,exportedAt:new Date().toISOString(),settings:S.settings,clients:S.clients,quotes:S.quotes,gallery:S.gallery,templates:S.templates,social:S.social,expenses:S.expenses};
       const name=`Copia Magic Cotizador ${isoD(new Date())}.json`;const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
       const file=new File([blob],name,{type:'application/json'});
       let ok=true;if(isIOS&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(_){ok=false}}
@@ -1310,7 +1313,7 @@ main.addEventListener('click',async e=>{
     case'import':{const fp=$('#jsonpick');fp.value='';fp.onchange=async()=>{try{const d=JSON.parse(await fp.files[0].text());if(!['magic-cotizador','cotizador-viajes'].includes(d.app))throw 0;
         if(!confirm(`La copia contiene ${d.quotes.length} cotizaciones y ${d.clients.length} clientes. Se sustituirán TODOS los datos de este dispositivo. ¿Continuar?`))return;
         await DB.clear('quotes');await DB.clear('clients');for(const x of d.quotes)await DB.put('quotes',migrate(x));for(const c of d.clients)await DB.put('clients',c);
-        S.settings={...clone(DEFAULT_SETTINGS),...d.settings};await DB.put('meta',{key:'settings',value:S.settings});S.quotes=d.quotes.map(migrate);S.clients=d.clients;if(d.gallery){S.gallery=d.gallery;await galSave()}if(d.templates){S.templates=d.templates;await tplSave()}if(d.social){S.social={...socDefault(),...d.social};await socSave(true)}render();toast('Copia restaurada ✨')}catch(err){toast('El archivo no es una copia válida')}};fp.click();break}
+        S.settings={...clone(DEFAULT_SETTINGS),...d.settings};await DB.put('meta',{key:'settings',value:S.settings});S.quotes=d.quotes.map(migrate);S.clients=d.clients;if(d.gallery){S.gallery=d.gallery;await galSave()}if(d.templates){S.templates=d.templates;await tplSave()}if(d.social){S.social={...socDefault(),...d.social};await socSave(true)}if(d.expenses){S.expenses={items:[],...d.expenses};await expSave()}render();toast('Copia restaurada ✨')}catch(err){toast('El archivo no es una copia válida')}};fp.click();break}
   }
 });
 main.addEventListener('paste',e=>{const d=e.target.closest?.('[data-drop]');if(!d)return;const f=[...e.clipboardData.items].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();setImage(d,d.dataset.drop,f.getAsFile())}});
@@ -1619,7 +1622,7 @@ async function reqFetch(silent){
     if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Respuesta no válida del buzón');
     const items=[];(d.hojas||[]).forEach(h=>items.push(...reqNorm(h)));
     items.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
-    REQ.items=items;REQ.scriptV=d.version||1;REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
+    REQ.items=items;REQ.scriptV=d.version||1;if(d.opiniones&&typeof opImport==='function')opImport(d.opiniones);REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
     if(route().view==='requests')render();if(!silent)toast(reqNew()?`${reqNew()} solicitud(es) nueva(s) ✨`:'Solicitudes al día');return true}
   catch(err){REQ.loading=false;REQ.error=err.message&&!/fetch|load|network|json/i.test(err.message)?err.message:'No se pudo conectar con el buzón de Google. Revisa la conexión a Internet y la URL.';
     if(route().view==='requests')render();if(!silent)toast(REQ.error,5000);return false}}
@@ -1698,17 +1701,24 @@ function viewRequests(){
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Buzón de solicitudes para el Cotizador (versión 2)
-   Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
-   y se las entrega a la app solo si la clave coincide. Lo único que escribe es la
-   columna "Estado" de esas hojas, cuando cambias el estado desde la app. */
+function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 3)
+   - Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
+     y se las entrega a la app solo si la clave coincide. Escribe la columna "Estado"
+     de esas hojas cuando cambias el estado desde la app.
+   - Guarda la copia de tus datos de la app en tu Google Drive, en la carpeta
+     "Magic Cotizador (copias)", con una copia por día de los últimos 30 días.
+   - Crea y lee el formulario "Magic by Soraya | Opinión" para las encuestas de satisfacción. */
 const CLAVE = '${key}';
 const EMPIEZA_POR = 'Magic by Soraya | Presupuesto';
+const CARPETA = 'Magic Cotizador (copias)';
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!CLAVE || p.k !== CLAVE) return salida({ ok: false, error: 'clave' });
   if (p.accion === 'estado') return marcarEstado(p);
+  if (p.accion === 'info') return salida(infoNube());
+  if (p.accion === 'datos') return datosNube();
+  if (p.accion === 'opinion') return salida(formOpinion());
   const hojas = [];
   const archivos = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains 'Presupuesto'");
   while (archivos.hasNext()) {
@@ -1729,8 +1739,59 @@ function doGet(e) {
         estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, version: 2, hojas: hojas });
+  return salida({ ok: true, version: 3, hojas: hojas, opiniones: leerOpiniones() });
 }
+/* ---- Copia de los datos de la app en Google Drive ---- */
+function carpeta() { const it = DriveApp.getFoldersByName(CARPETA); return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA); }
+function propiedades() { return PropertiesService.getScriptProperties(); }
+function infoNube() { const pr = propiedades();
+  return { ok: true, version: 3, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
+function datosNube() { const it = carpeta().getFilesByName('datos-actuales.json');
+  if (!it.hasNext()) return salida({ ok: false, error: 'vacio' });
+  return ContentService.createTextOutput(it.next().getBlob().getDataAsString()).setMimeType(ContentService.MimeType.JSON); }
+function guardarArchivo(c, nombre, datos) { const viejos = c.getFilesByName(nombre);
+  c.createFile(Utilities.newBlob(datos, 'application/json', nombre));
+  while (viejos.hasNext()) viejos.next().setTrashed(true); }
+function doPost(e) {
+  let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return salida({ ok: false, error: 'datos' }); }
+  if (!CLAVE || b.k !== CLAVE) return salida({ ok: false, error: 'clave' });
+  const pr = propiedades(), lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const actual = Number(pr.getProperty('ts') || 0);
+    if (b.base !== null && b.base !== undefined && actual > Number(b.base)) return salida({ ok: false, error: 'conflicto', ts: actual, dispositivo: pr.getProperty('dispositivo') || '' });
+    const c = carpeta();
+    guardarArchivo(c, 'datos-actuales.json', b.datos);
+    guardarArchivo(c, 'copia-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') + '.json', b.datos);
+    const copias = []; const it = c.getFiles();
+    while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf('copia-') === 0) copias.push(f); }
+    copias.sort(function (x, y) { return x.getName() < y.getName() ? 1 : -1; }).slice(30).forEach(function (f) { f.setTrashed(true); });
+    pr.setProperties({ ts: String(b.ts), dispositivo: String(b.dispositivo || ''), tam: String(b.datos.length) });
+    return salida({ ok: true, ts: b.ts });
+  } finally { lock.releaseLock(); }
+}
+/* ---- Encuesta de satisfacción ---- */
+function formOpinion() { const pr = propiedades(); let f = null; const id = pr.getProperty('formOpinion');
+  if (id) { try { f = FormApp.openById(id); } catch (x) { f = null; } }
+  if (!f) {
+    f = FormApp.create('Magic by Soraya | Opinión');
+    f.setTitle('¿Qué tal ha ido vuestro viaje? ✨').setDescription('¡Gracias por confiar en mí para organizar vuestro viaje! Vuestra opinión me ayuda muchísimo. Solo son 2 minutos.');
+    f.addTextItem().setTitle('Tu nombre').setRequired(true);
+    f.addTextItem().setTitle('Referencia de tu viaje');
+    f.addScaleItem().setTitle('¿Qué nota le das a vuestro viaje?').setBounds(1, 5).setLabels('Mejorable', '¡Mágico!').setRequired(true);
+    f.addScaleItem().setTitle('¿Y a mi ayuda para organizarlo?').setBounds(1, 5).setLabels('Mejorable', '¡Mágica!').setRequired(true);
+    f.addParagraphTextItem().setTitle('Cuéntame qué tal ha ido el viaje').setRequired(true);
+    f.addParagraphTextItem().setTitle('¿Hay algo que mejorarías?');
+    f.addMultipleChoiceItem().setTitle('¿Me das permiso para compartir tu opinión en mis redes?').setChoiceValues(['Sí, con mi nombre', 'Sí, solo con mi inicial', 'Prefiero que no']).setRequired(true);
+    const ss = SpreadsheetApp.create('Magic by Soraya | Opiniones');
+    f.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
+    pr.setProperties({ formOpinion: f.getId(), hojaOpinion: ss.getId() });
+  }
+  const it = f.getItems(), r = f.createResponse().withItemResponse(it[0].asTextItem().createResponse('NOMBRE_X')).withItemResponse(it[1].asTextItem().createResponse('REF_X'));
+  return { ok: true, url: r.toPrefilledUrl(), editar: f.getEditUrl() };
+}
+function leerOpiniones() { const id = propiedades().getProperty('hojaOpinion'); if (!id) return null;
+  try { const v = SpreadsheetApp.openById(id).getSheets()[0].getDataRange().getValues(); if (v.length < 2) return { cabeceras: v[0] ? v[0].map(String) : [], filas: [] };
+    return { cabeceras: v[0].map(String), filas: v.slice(1).map(function (r) { return r.map(texto); }) }; } catch (x) { return null; } }
 function marcarEstado(p) {
   try {
     const f = DriveApp.getFileById(p.id);
@@ -1779,7 +1840,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=2?'✓ Código de Google al día (marca el estado en tus hojas)':'⚠️ Código de Google antiguo: vuelve a copiarlo y publica una nueva versión para que se marque el estado en tus hojas'}</span>`:''}</div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=3?'✓ Código de Google al día (versión 3)':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive y las encuestas de opinión'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
@@ -1945,7 +2006,7 @@ function avisos(){const t=todayISO(),L=[];
   for(const q of S.quotes){if(q.status!=='aceptada'||!q.startDate||q.startDate<=t)continue;const nx=cancelNext(q);if(nx&&nx.from<=addDays(t,10))L.push({k:'cancel',q,x:nx,now:cancelNow(q),due:nx.from})}
   for(const x of pendingComs())if(x.due&&x.due<=addDays(t,7))L.push({k:'com',q:x.q,l:x.l,due:x.due});
   if(backupDue())L.push({k:'backup',due:t});
-  L.push(...socAvisos());
+  L.push(...socAvisos());L.push(...opAvisos());
   for(const it of REQ.items||[]){const d=String(it.ts||'').slice(0,10);if(reqSt(it)!=='nueva'||REQ.state[it.id]?.replied||!/^\d{4}-\d\d-\d\d$/.test(d))continue;if(d<=addDays(t,-1)&&d>=addDays(t,-30))L.push({k:'req',it,due:addDays(d,1)})}
   for(const q of S.quotes){const f=q.flags||{};
     if(['borrador','enviada'].includes(q.status)&&(q.sentAt||q.status==='enviada')){
@@ -2019,6 +2080,7 @@ function viewHome(){
   ${up.length?`<div class="card" style="margin-bottom:18px"><h3 style="display:flex">Próximos viajes<span style="flex:1"></span><a class="btn sm" href="#/bookings">Ver todas las reservas</a></h3><div class="upl">${up.map(q=>{const b=bookInfo(q),p=payState(q);return`<a class="up" href="#/q/${q.id}/book"><span class="upd ${b.cls}">${esc(b.txt)}</span><b>${esc(clientName(q)||q.title)}</b><span>${esc(q.destination||'')} · ${fD(q.startDate)}</span>${p.count&&p.pending>0?`<span class="r">Pendiente ${money(p.pending,q.currency)}</span>`:p.count?'<span class="g">Pagado ✓</span>':''}</a>`}).join('')}</div></div>`:''}
   ${calendarCard()}
   <div class="top" style="margin-top:6px"><h1 class="pt" style="font-size:30px">Tu negocio</h1><div class="sp"></div><select class="in" id="homeyear" style="width:120px">${years.map(v=>`<option ${v==homeYear?'selected':''}>${v}</option>`).join('')}</select></div>
+  ${goalsCard(homeYear,accY,sales,prof)}
   <div class="kpis">
     <div class="kpi"><span>Ventas (reservas aceptadas)</span><b>${fmtCur(sales)}</b><i>${accY.length} reserva${accY.length===1?'':'s'}</i></div>
     <div class="kpi"><span>Tu comisión</span><b>${withP.length?fmtCur(prof):'—'}</b><i>${!withP.length?'Se rellena al importar la proforma de Iberotours':withP.some(q=>!profitOf(q).known)?'Pon tu % en Ajustes para ver tu parte':`${withP.length} de ${accY.length} reservas con comisión`}</i></div>
@@ -2038,7 +2100,8 @@ function viewHome(){
      ${sl.length?sl.map(([k,d])=>`<div class="hb"><span>${esc(k)}</span><div><i style="width:${d.n/smx*100}%"></i></div><b>${d.n}</b></div>`).join('')+`<details class="tbl"><summary>Ver ventas por canal</summary><table>${sl.map(([k,d])=>`<tr><td>${esc(k)}</td><td>${d.n}</td><td>${money(d.v,main)}</td></tr>`).join('')}</table></details>`:'<div class="hint" style="margin:0">Aún no hay reservas este año.</div>'}
      <div class="hint">Indica en cada cliente «Cómo te conoció» (Instagram, recomendación…) para saber qué canal te trae más ventas.</div></div>
    ${lostCard()}
-  </div>`}
+  </div>
+  ${funnelCard(homeYear)}`}
 const LOST_MONTHS=12;
 function lostClients(){const t=todayISO(),lim=addDays(t,-LOST_MONTHS*30.5|0),R=[];
   for(const c of S.clients){const qs=S.quotes.filter(q=>q.clientId===c.id);
@@ -2088,6 +2151,7 @@ function viewAgency(){const s=S.settings,t=todayISO(),acc=S.quotes.filter(q=>q.s
      <tr class="tot"><td colspan="4">Total (${new Set(R.map(r=>r.q.id)).size} reserva${new Set(R.map(r=>r.q.id)).size>1?'s':''})</td><td class="n">${fmtCur(tot('total'))}</td><td class="n">${fmtCur(tot('com'))}</td><td class="n">${fmtCur(tot('mine'))}</td><td>${fmtCur(sumCur(R.filter(r=>r.paid).map(r=>[r.mine||0,r.cur])))} cobrado</td></tr></table></div>
      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="reppdf">${ic('pdf')}Informe en PDF</button><button class="btn" data-act="repcsv">${ic('save')}Descargar para Excel</button></div>`
    :'<div class="hint" style="margin:0">No hay viajes terminados en este periodo.</div>'}</div>
+  ${expCard()}
   <div data-scope="settings"><div class="two"><div class="card"><h3>Tu acuerdo con la agencia</h3><div class="grid">
     ${F({l:'Agencia a la que pagan los clientes',w:6,ph:'Archer Travel'},'hostAgency',s.hostAgency)}${F({l:'Tu parte de la comisión (%)',t:'number',w:6,ph:'Ej.: 50'},'agentShare',s.agentShare)}
     ${F({l:'Persona de contacto',w:6},'hostContact',s.hostContact)}${F({l:'Teléfono',t:'tel',w:6},'hostPhone',s.hostPhone)}
@@ -2130,7 +2194,7 @@ function cancelCard(q){if(!(q.cancel||[]).length)return'';const t=todayISO(),cur
    <div class="hint">${nx?`⚠️ El <b>${fD(nx.from)}</b> suben a <b>${money(num(nx.amount),cur)}</b>. Te avisaré en Inicio 10 días antes.`:'La fila marcada es la que se aplica hoy.'}</div></div>`}
 
 /* ---- Copia de seguridad ---- */
-function backupDue(){const s=S.settings;return S.quotes.length>0&&(!s.lastBackup||s.lastBackup<=addDays(todayISO(),-7))}
+function backupDue(){const s=S.settings;if(SYNC.on&&SYNC.lastOk&&!SYNC.lastErr&&SYNC.lastOk.slice(0,10)>addDays(todayISO(),-7))return false;return S.quotes.length>0&&(!s.lastBackup||s.lastBackup<=addDays(todayISO(),-7))}
 
 /* ================= v3.0: galería de imágenes, varias opciones, plantillas, buscador, calendario y promociones ================= */
 
@@ -2612,8 +2676,9 @@ function socMensajes(){const t=todayISO();const back=S.quotes.filter(q=>q.status
      <div style="display:flex;gap:6px"><button class="btn sm pri" data-act="socdm" data-i="${i}">${ic('copy')}Copiar</button><button class="ib red" data-act="socdmdel" data-i="${i}">${ic('trash')}</button></div></div>`).join('')}</div>
    <button class="btn" data-act="socdmadd">${ic('plus')}Añadir respuesta</button></div>
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Testimonios de tus clientes<span style="flex:1"></span><button class="btn sm pri" data-act="soctestiadd">${ic('plus')}Guardar un testimonio</button></h3>
-   ${back.length?`<div class="hint" style="margin-top:0"><b>Han vuelto hace poco:</b> pídeles su opinión.</div>${back.map(q=>`<div class="sidea"><span class="se">✈️</span><div><b>${esc(clientName(q))}</b><span>${esc(q.title)} · volvió el ${fD(q.endDate)}</span></div>${MSG_DEF.vuelta?msgButtons('vuelta',q):''}<button class="btn sm" data-act="soctestiadd" data-q="${q.id}">${ic('plus')}Guardar su opinión</button></div>`).join('')}`:''}
-   <div data-scope="soc">${(S.social.testis||[]).map((x,i)=>`<div class="sdm"><div class="grid">
+   ${back.length?`<div class="hint" style="margin-top:0"><b>Han vuelto hace poco:</b> pídeles su opinión.</div>${back.map(q=>`<div class="sidea"><span class="se">✈️</span><div><b>${esc(clientName(q))}</b><span>${esc(q.title)} · volvió el ${fD(q.endDate)}</span></div>${opButton(q,'Pedir su opinión')}<button class="btn sm" data-act="soctestiadd" data-q="${q.id}">${ic('plus')}Guardar su opinión</button></div>`).join('')}`:''}
+   <div class="hint" style="margin-top:${back.length?'10px':'0'}">⭐ ${S.settings.opinionUrl?`Tu encuesta de opinión está lista. Cuando un cliente la rellena, su opinión aparece aquí sola (al abrir la app o al pulsar «Actualizar» en Solicitudes). <a href="${esc(S.settings.opinionEdit||S.settings.opinionUrl)}" target="_blank" rel="noopener">Ver el formulario</a>`:`Prepara tu encuesta de opinión: la app crea el formulario en tu Google y las respuestas llegan aquí solas. ${opButton({})}`}</div>
+   <div data-scope="soc">${(S.social.testis||[]).map((x,i)=>`<div class="sdm">${x.fromForm?`<div class="opv">${x.rating?`<b>${'★'.repeat(x.rating)}${'☆'.repeat(5-x.rating)}</b> el viaje`:''}${x.ratingHelp?` · <b>${'★'.repeat(x.ratingHelp)}${'☆'.repeat(5-x.ratingHelp)}</b> tu ayuda`:''} · Desde la encuesta${x.name?' · '+esc(x.name):''}${x.initial?' · Publicar solo con la inicial':''}${x.improve?`<div class="muted" style="margin-top:4px">Mejoraría (solo para ti): ${esc(x.improve)}</div>`:''}</div>`:''}<div class="grid">
      <label class="fld" style="grid-column:span 6"><span>Cliente</span><select data-b="testis.${i}.clientId"><option value="">—</option>${S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}" ${c.id===x.clientId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
      ${F({l:'Fecha',t:'date',w:3},`testis.${i}.date`,x.date)}${F({l:'Me da permiso para publicarlo',t:'check',w:3},`testis.${i}.ok`,x.ok)}
      ${F({l:'Lo que dijo',t:'textarea',rows:3,w:12,ph:'Copia aquí su mensaje o su reseña'},`testis.${i}.text`,x.text)}</div>
@@ -2675,7 +2740,7 @@ function socEditor(id){const p=socPost(id);if(!p)return`<div class="empty">Esta 
    <div class="fld" style="grid-column:span 6;display:flex;align-items:flex-end"><button class="btn" data-act="soccap" data-id="${p.id}">✨ Crear la descripción</button></div>
    ${F({l:'Descripción',t:'textarea',rows:8,w:12,ph:'Pulsa «Crear la descripción»: junta el gancho, lo que cuentas, la llamada a la acción y los hashtags'},'caption',p.caption)}
    ${F({l:'Notas',w:12},'notes',p.notes)}</div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn pri" data-act="soccopycap" data-id="${p.id}">${ic('copy')}Copiar descripción</button><button class="btn" data-act="socprompt" data-id="${p.id}">${ic('copy')}Copiar prompt para CapCut / ChatGPT</button></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn pri" data-act="soccopycap" data-id="${p.id}">${ic('copy')}Copiar descripción</button><button class="btn" data-act="socprompt" data-id="${p.id}">${ic('copy')}Copiar prompt para CapCut / ChatGPT</button><button class="btn${p.fmt==='Carrusel'?' pri':''}" data-act="carousel" data-id="${p.id}">🖼️ Crear imágenes del carrusel</button></div></div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="socdup" data-id="${p.id}">${ic('copy')}Repetir en otra fecha</button><span style="flex:1"></span><button class="btn" style="color:var(--red)" data-act="socdel" data-id="${p.id}">${ic('trash')}Eliminar</button></div>`}
 /* Ventana para llevar una idea al calendario */
@@ -2763,17 +2828,284 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media (max-width:900px){.smon{grid-template-columns:1fr}.sdhead,.sday.empty{display:none}.sday{min-height:0}.sday:not(.today):not(:has(.spost)) {padding:4px 8px}.sdw{display:inline}.three,.smetrics{grid-template-columns:1fr}}
 </style>`);
 
+/* ================= Copia automática y sincronización con Google Drive ================= */
+const SYNC={on:false,lastTs:0,dirty:false,lastOk:'',lastErr:'',lastHash:'',remoteDev:'',busy:false};
+const syncDev=()=>/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':'Ordenador';
+let syncMute=0,syncTimer=null;
+async function syncLoad(){const r=await DB.get('meta','sync');if(r)Object.assign(SYNC,r.value,{busy:false})}
+function syncSaveState(){const {busy,...v}=SYNC;syncMute++;return DB.put('meta',{key:'sync',value:v}).finally(()=>syncMute--)}
+// Cualquier cambio guardado marca que hay que subir los datos
+(function(){for(const fn of ['put','del','clear']){const orig=DB[fn].bind(DB);DB[fn]=function(s,v){const r=orig(s,v);if(!syncMute&&!(s==='meta'&&v&&(v.key==='sync'||v===`sync`)))syncDirty();return r}}})();
+function syncDirty(){if(!SYNC.on)return;if(!SYNC.dirty){SYNC.dirty=true;syncSaveState()}clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncUp(),15000)}
+const syncUrl=extra=>{const s=S.settings;return s.formsUrl.trim()+(s.formsUrl.includes('?')?'&':'?')+'k='+encodeURIComponent(s.formsKey.trim())+'&t='+Date.now()+(extra||'')};
+const syncReady=()=>!!(S.settings.formsUrl&&S.settings.formsKey);
+async function syncData(){if(S.cur)await flush();
+  return{app:'magic-cotizador',version:3,settings:S.settings,clients:S.clients,quotes:S.quotes,gallery:S.gallery,templates:S.templates,social:S.social,expenses:S.expenses,requests:{state:REQ.state,pending:REQ.pending}}}
+function syncHash(str){let h=2166136261;for(let i=0;i<str.length;i+=3)h=Math.imul(h^str.charCodeAt(i),16777619);return(h>>>0).toString(36)+'.'+str.length}
+async function syncInfo(){const r=await fetch(syncUrl('&accion=info'),{cache:'no-store'});const d=await r.json();if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Respuesta no válida');if(!(d.version>=3))throw new Error('old');return d}
+function syncErr(e){SYNC.lastErr=e.message==='old'?'Tu código de Google es antiguo: cópialo de nuevo (Ajustes › Solicitudes › paso 2) y publica una nueva versión.':/fetch|network|load|json/i.test(e.message||'')?'Sin conexión con Google. Lo intentaré de nuevo.':e.message;syncSaveState();renderChrome()}
+async function syncUp(force){if(!SYNC.on||!syncReady()||SYNC.busy)return;if(!navigator.onLine){SYNC.lastErr='Sin conexión a Internet. Se subirá cuando vuelva la conexión.';renderChrome();return}
+  SYNC.busy=true;try{const data=await syncData();const ts=Date.now();const str=JSON.stringify({...data,ts,device:syncDev()});const h=syncHash(JSON.stringify(data));
+    if(!force&&h===SYNC.lastHash&&SYNC.lastTs){SYNC.dirty=false;await syncSaveState();return}
+    const r=await fetch(S.settings.formsUrl.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:S.settings.formsKey.trim(),ts,base:force?null:SYNC.lastTs,dispositivo:syncDev(),datos:str})});
+    const d=await r.json();
+    if(!d.ok&&d.error==='conflicto'){SYNC.busy=false;SYNC.remoteDev=d.dispositivo;return syncConflict(d)}
+    if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Google no pudo guardar la copia');
+    Object.assign(SYNC,{lastTs:ts,dirty:false,lastOk:new Date().toISOString(),lastErr:'',lastHash:h});await syncSaveState();renderChrome()}
+  catch(e){syncErr(e)}finally{SYNC.busy=false}}
+async function syncDown(){const r=await fetch(syncUrl('&accion=datos'),{cache:'no-store'});const d=await r.json();if(d.ok===false)throw new Error(d.error==='vacio'?'Aún no hay datos guardados en tu Google Drive':'No se pudieron traer los datos');return d}
+async function syncApply(d){syncMute++;try{if(S.cur){S.cur=null}
+  S.settings={...clone(DEFAULT_SETTINGS),...d.settings};await DB.put('meta',{key:'settings',value:S.settings});
+  await DB.clear('quotes');await DB.clear('clients');for(const x of d.quotes||[])await DB.put('quotes',migrate(x));for(const c of d.clients||[])await DB.put('clients',c);
+  S.quotes=(d.quotes||[]).map(migrate);S.clients=d.clients||[];
+  S.gallery=d.gallery||[];await galSave();S.templates=d.templates||[];await tplSave();
+  if(d.social){S.social={...socDefault(),...d.social};await socSave(true)}
+  if(d.expenses){S.expenses={items:[],...d.expenses};await expSave()}
+  if(d.requests){REQ.state=d.requests.state||{};REQ.pending=d.requests.pending||{};await reqSave()}
+  pdfCache=null}finally{syncMute--}
+  Object.assign(SYNC,{lastTs:d.ts||Date.now(),dirty:false,lastOk:new Date().toISOString(),lastErr:'',lastHash:syncHash(JSON.stringify(await syncData()))});await syncSaveState()}
+async function syncCheck(manual){if(!SYNC.on||!syncReady()||SYNC.busy||!navigator.onLine)return;SYNC.busy=true;
+  try{const inf=await syncInfo();SYNC.remoteDev=inf.dispositivo;
+    if(inf.ts>SYNC.lastTs){if(SYNC.dirty&&SYNC.lastTs){SYNC.busy=false;return syncConflict(inf)}
+      const d=await syncDown();await syncApply(d);render();toast(`Datos actualizados con los cambios de tu ${inf.dispositivo||'otro dispositivo'} ✨`,4500)}
+    else if(SYNC.dirty){SYNC.busy=false;return syncUp()}
+    else if(manual)toast('Ya tienes los últimos datos ✨');
+    SYNC.lastErr='';await syncSaveState();renderChrome()}
+  catch(e){syncErr(e);if(manual)toast(SYNC.lastErr,5000)}finally{SYNC.busy=false}}
+function syncConflict(inf){if($('.modal.sync'))return;const when=inf.ts?new Date(inf.ts):null;
+  const m=document.createElement('div');m.className='modal sync';m.innerHTML=`<div class="mbox"><h3>¿Qué datos quieres conservar?</h3>
+   <p style="line-height:1.55;margin:0 0 14px">En tu Google Drive hay datos más nuevos guardados desde tu <b>${esc(inf.dispositivo||'otro dispositivo')}</b>${when?` el ${fD(isoD(when))} a las ${when.toTimeString().slice(0,5)}`:''}, y en este ${esc(syncDev())} hay cambios que todavía no se han subido.</p>
+   <p class="muted" style="line-height:1.5;margin:0 0 14px">Elige con cuáles te quedas. Los otros no se pierden del todo: tu Google Drive guarda una copia de cada día de los últimos 30 días.</p>
+   <div class="rbtns" style="flex-direction:column;align-items:stretch"><button class="btn pri" data-act="syncpick" data-v="remote">Usar los del ${esc(inf.dispositivo||'otro dispositivo')} (Google Drive)</button><button class="btn pri" data-act="syncpick" data-v="local">Usar los de este ${esc(syncDev())}</button><button class="btn" data-act="modalclose">Decidir más tarde</button></div></div>`;
+  document.body.appendChild(m);m.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(e.target===m||b?.dataset.act==='modalclose'){m.remove();return}if(b?.dataset.act!=='syncpick')return;m.remove();
+    if(b.dataset.v==='remote'){const t=toastBusy('Trayendo los datos de Google Drive…');try{await syncApply(await syncDown());render();toast('Datos actualizados ✨')}catch(err){toast(err.message,5000)}finally{t.remove()}}
+    else{const t=toastBusy('Guardando en Google Drive…');await syncUp(true);t.remove();toast(SYNC.lastErr||'Datos de este dispositivo guardados en Google Drive ✨',4500)}})}
+function syncFoot(){if(!SYNC.on)return'';const t=SYNC.lastOk?new Date(SYNC.lastOk):null;
+  return`<br><span title="${esc(SYNC.lastErr||'')}">${SYNC.lastErr?'⚠️ Copia en Google pendiente':SYNC.dirty?'☁️ Guardando en Google…':t?`☁️ En Google Drive · ${t.toDateString()===new Date().toDateString()?t.toTimeString().slice(0,5):fD(isoD(t))}`:'☁️ Copia en Google activada'}</span>`}
+document.addEventListener('visibilitychange',()=>{if(!SYNC.on)return;if(document.visibilityState==='hidden'){if(SYNC.dirty){clearTimeout(syncTimer);syncUp()}}else syncCheck()});
+window.addEventListener('online',()=>{if(SYNC.on&&SYNC.dirty)syncUp()});
+function syncCard(){const ready=syncReady(),t=SYNC.lastOk?new Date(SYNC.lastOk):null;
+  return`<div class="card" style="margin-bottom:18px"><h3>☁️ Copia automática en Google Drive</h3>
+   <p class="muted" style="margin:0 0 12px;line-height:1.55">Cada vez que cambias algo, la app guarda tus datos en tu Google Drive (carpeta «Magic Cotizador (copias)», con una copia de cada día de los últimos 30 días). Al abrir la app en tu iPad o en tu iPhone, trae los cambios que hayas hecho en el otro. Activa la copia en los dos dispositivos.</p>
+   ${!ready?'<div class="hint" style="margin:0">Primero conecta tu Google en la tarjeta «Solicitudes desde tus formularios de Google» (clave, código y dirección). La copia usa esa misma conexión.</div>'
+   :`<div class="sync-st">${SYNC.on?`<b class="g">Activada en este ${esc(syncDev())}</b>`:'<b>Desactivada en este dispositivo</b>'}${t?` · Última copia: ${fD(isoD(t))} a las ${t.toTimeString().slice(0,5)}`:''}${SYNC.remoteDev?` · Último cambio guardado desde: ${esc(SYNC.remoteDev)}`:''}</div>
+    ${SYNC.lastErr?`<div class="hint" style="color:var(--red)">⚠️ ${esc(SYNC.lastErr)}</div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${SYNC.on?`<button class="btn pri" data-act="syncnow">Guardar ahora</button><button class="btn" data-act="syncpull">Traer cambios ahora</button><button class="btn" data-act="syncoff">Desactivar</button>`:`<button class="btn pri" data-act="syncon">Activar la copia automática</button>`}</div>
+    <div class="hint">Necesita el código de Google de la versión 3: si conectaste los formularios antes, pulsa «2 · Copiar código para Google», pégalo en lugar del anterior y publica una nueva versión (Implementar › Gestionar implementaciones › editar › Nueva versión).</div>`}</div>`}
+async function syncAct(a){
+  if(a==='syncon'){const t=toastBusy('Conectando con tu Google Drive…');try{const inf=await syncInfo();SYNC.on=true;SYNC.remoteDev=inf.dispositivo;
+      if(inf.ts>0&&S.quotes.length){t.remove();await syncSaveState();render();syncConflict(inf);return}
+      if(inf.ts>0){await syncApply(await syncDown());t.remove();render();toast(`Datos traídos de tu Google Drive (guardados desde tu ${inf.dispositivo||'otro dispositivo'}) ✨`,5000);return}
+      SYNC.lastTs=0;await syncSaveState();await syncUp(true);t.remove();render();toast(SYNC.lastErr||'¡Copia automática activada! ✨ Tus datos ya están en tu Google Drive',5000)}
+    catch(e){t.remove();syncErr(e);render();toast(SYNC.lastErr,6000)}return true}
+  if(a==='syncoff'){if(!confirm('¿Desactivar la copia automática en este dispositivo? Tus datos de Google Drive no se borran.'))return true;SYNC.on=false;await syncSaveState();render();return true}
+  if(a==='syncnow'){const t=toastBusy('Guardando en Google Drive…');await syncUp(true);t.remove();render();toast(SYNC.lastErr||'Guardado en Google Drive ✨',4000);return true}
+  if(a==='syncpull'){await syncCheck(true);return true}
+  return false}
+
+/* ================= Encuesta de satisfacción ================= */
+MSG_DEF.opinion={l:'Encuesta de opinión al volver',t:'¡Hola {nombre}! 🏡 ¡Bienvenidos a casa! Espero que hayáis disfrutado muchísimo del viaje. ¿Me regalas 2 minutos? Me encantaría saber qué tal ha ido todo: {enlace} ¡Gracias por confiar en mí! {firma}'};
+function opLink(q){const u=S.settings.opinionUrl;if(!u)return'';const c=clientOf(q);return u.replace('NOMBRE_X',encodeURIComponent(c?.name||'')).replace('REF_X',encodeURIComponent(q.ref||''))}
+function opMsg(q){return fillMsg('opinion',q).replace('{enlace}',opLink(q))}
+function opButton(q,label){if(!S.settings.opinionUrl)return`<button class="btn sm pri" data-act="opprep">${ic('chat')}Preparar la encuesta</button>`;
+  return`<a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,opMsg(q)))}" target="_blank" rel="noopener" data-act="msgsent" data-q="${q.id}" data-f="survey">${ic('chat')}${label||'Enviar encuesta'}</a><button class="btn sm" data-act="opcopy" data-q="${q.id}">${ic('copy')}Copiar</button>`}
+async function opPrepare(silent){if(!syncReady())return!silent&&toast('Primero conecta tu Google en Ajustes',4000);
+  const t=silent?null:toastBusy('Preparando tu formulario de opinión en Google…');
+  try{const r=await fetch(syncUrl('&accion=opinion'),{cache:'no-store'});const d=await r.json();if(!d.ok||!d.url)throw new Error(d.error==='clave'?'La clave no coincide':'old');
+    S.settings.opinionUrl=d.url;S.settings.opinionEdit=d.editar||'';saveSettings();t?.remove();if(!silent){render();toast('¡Encuesta lista! ✨ Ya puedes enviarla a tus clientes',4500)}return true}
+  catch(e){t?.remove();if(!silent)toast(e.message==='old'||/json/i.test(e.message)?'Actualiza el código de Google a la versión 3 (Ajustes › Solicitudes › paso 2) y publica una nueva versión':'No se pudo conectar con Google',6000);return false}}
+function opAvisos(){const t=todayISO(),L=[];
+  for(const q of S.quotes){if(q.status!=='aceptada'||!clientOf(q))continue;const e=q.endDate||q.startDate;if(!e||e>=t||e<addDays(t,-14)||q.flags?.survey||q.flags?.surveyDone)continue;
+    L.push({k:'soc',e:'⭐',b:`Pide su opinión a ${clientName(q)}`,s:`Volvió de «${q.title}» el ${fD(e)}. Envíale la encuesta: sus respuestas llegan solas a Redes › Testimonios.`,href:`#/q/${q.id}/book`,due:addDays(e,2),btn:opButton(q)})}
+  return L}
+function opImport(o){if(!o||!o.cabeceras||!S.social)return;const H=o.cabeceras.map(h=>sNorm(h)),col=re=>H.findIndex(h=>re.test(h));
+  const cT=col(/marca temporal|timestamp/),cN=col(/nombre/),cR=col(/referencia/),cV=col(/nota.*viaje|viaje.*nota/),cA=col(/ayuda/),cX=col(/que tal|cuentame|experiencia/),cM=col(/mejorar/),cP=col(/permiso|publicar|compartir/);
+  let n=0;for(const r of o.filas||[]){const ts=r[cT]||r.join('|');const sid='op:'+ts;if(S.social.testis.some(x=>x.srcId===sid))continue;
+    const ref=cR>=0?String(r[cR]).trim():'',q=ref?S.quotes.find(x=>x.ref===ref):null,name=cN>=0?String(r[cN]).trim():'';
+    const cl=q?clientOf(q):S.clients.find(c=>sNorm(c.name)===sNorm(name))||S.clients.find(c=>name&&sNorm(c.name).startsWith(sNorm(name).split(' ')[0]+' '));
+    const perm=cP>=0?String(r[cP]):'';
+    S.social.testis.unshift({id:uid(),srcId:sid,clientId:cl?.id||'',quoteId:q?.id||'',name,date:String(ts).slice(0,10),text:cX>=0?String(r[cX]):'',improve:cM>=0?String(r[cM]):'',rating:cV>=0?+r[cV]||'':'',ratingHelp:cA>=0?+r[cA]||'':'',ok:/^s[ií]/i.test(perm),initial:/inicial/i.test(perm),used:false,fromForm:true});
+    if(q){q.flags={...(q.flags||{}),surveyDone:true};DB.put('quotes',clone(q))}n++}
+  if(n){socSave(true);setTimeout(()=>toast(`${n} opinión${n>1?'es nuevas':' nueva'} de tus clientes ⭐ Las tienes en Redes › Mensajes y opiniones`,6000),400)}}
+
+/* ================= Gastos del negocio ================= */
+const EXP_CATS=['Cuota de la agencia','Cuota de autónomos','Publicidad y redes sociales','Formación y eventos','Teléfono e Internet','Programas y aplicaciones','Material y oficina','Viajes de trabajo','Gestoría','Seguros','Otros'];
+const EXP_REC=[['','Una vez'],['mes','Cada mes'],['año','Cada año']];
+async function expLoad(){const r=await DB.get('meta','expenses');S.expenses={items:[],...(r?.value||{})}}
+function expSave(){return DB.put('meta',{key:'expenses',value:S.expenses})}
+/* Lo que suma cada gasto en un año (hasta hoy si upToday) */
+function expInYear(x,y,upToday){const a=num(x.amount);if(!a||!x.date)return 0;const Y=String(y),t=todayISO(),lim=upToday&&Y===t.slice(0,4)?t:`${Y}-12-31`,end=x.until&&x.until<lim?x.until:lim;
+  if(!x.rec)return x.date.startsWith(Y)&&x.date<=end?a:0;
+  if(x.rec==='año'){const d=`${Y}${x.date.slice(4)}`;return d>=x.date&&d<=end?a:0}
+  let n=0;for(let m=1;m<=12;m++){const d=`${Y}-${String(m).padStart(2,'0')}-${x.date.slice(8,10)>'28'?'28':x.date.slice(8,10)}`;if(d>=x.date.slice(0,8)+(x.date.slice(8,10)>'28'?'28':x.date.slice(8,10))&&d<=end)n++}return n*a}
+function incomeYear(y){const Y=String(y),acc=S.quotes.filter(q=>q.status==='aceptada');
+  const got=acc.flatMap(q=>comLines(q).filter(l=>l.paid&&String(l.paidDate||'').startsWith(Y)).map(l=>({q,l,v:lineMine(q,l)})));
+  const exp=acc.flatMap(q=>comLines(q).filter(l=>String(lineDue(q,l)||'').startsWith(Y)||String(q.endDate||q.startDate||'').startsWith(Y)).map(l=>({q,l,v:lineMine(q,l)})));
+  return{got,gotT:round2(got.reduce((a,x)=>a+x.v,0)),exp,expT:round2(exp.reduce((a,x)=>a+x.v,0))}}
+function expCard(){const y=agYear,items=S.expenses.items,inc=incomeYear(y);
+  const spentNow=round2(items.reduce((a,x)=>a+expInYear(x,y,true),0)),spentYear=round2(items.reduce((a,x)=>a+expInYear(x,y,false),0));
+  const byCat={};items.forEach(x=>{const v=expInYear(x,y,true);if(v)byCat[x.cat||'Otros']=(byCat[x.cat||'Otros']||0)+v});const cl=Object.entries(byCat).sort((a,b)=>b[1]-a[1]),cmx=Math.max(1,...cl.map(c=>c[1]));
+  const net=round2(inc.gotT-spentNow),netY=round2(inc.expT-spentYear);
+  const vis=items.filter(x=>expInYear(x,y,false)||!x.date||!num(x.amount)||String(x.date).startsWith(String(y))).sort((a,b)=>(b.date||'9').localeCompare(a.date||'9'));
+  return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Gastos y beneficio real · ${y}<span style="flex:1"></span><button class="btn sm pri" data-act="expadd">${ic('plus')}Añadir gasto</button></h3>
+   <p class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.5">El año se elige arriba, en «Informe de comisiones». «Cobrado» es tu parte que ${esc(hostAg())} ya te ha pagado este año; los gastos que se repiten (cada mes o cada año) se cuentan solos.</p>
+   <div class="kpis"><div class="kpi"><span>Tu parte cobrada</span><b>${money(inc.gotT,'EUR')}</b><i>${inc.got.length} comisión(es) cobradas en ${y}</i></div>
+    <div class="kpi"><span>Gastos hasta hoy</span><b>${money(spentNow,'EUR')}</b><i>${spentYear!==spentNow?'Previstos en todo el año: '+money(spentYear,'EUR'):'&nbsp;'}</i></div>
+    <div class="kpi"><span>Beneficio real</span><b class="${net>=0?'g':'r'}">${money(net,'EUR')}</b><i>Cobrado menos gastos</i></div>
+    <div class="kpi"><span>Previsto del año</span><b>${money(netY,'EUR')}</b><i>Tu parte de los viajes de ${y} (${money(inc.expT,'EUR')}) menos los gastos del año</i></div></div>
+   ${cl.length?`<h4>Gastos por tipo</h4>${cl.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><div><i style="width:${v/cmx*100}%"></i></div><b>${money(v,'EUR')}</b></div>`).join('')}`:''}
+   <div data-scope="exp">${vis.length?vis.map(x=>{const i=items.indexOf(x);return`<div class="sdm"><div class="grid">
+     ${F({l:'Concepto',w:4,ph:'Ej.: Cuota mensual Archer'},`items.${i}.concept`,x.concept)}${F({l:'Tipo',t:'select',w:3,o:EXP_CATS},`items.${i}.cat`,x.cat)}${F({l:'Importe',t:'money',w:2},`items.${i}.amount`,x.amount)}${F({l:'Fecha',t:'date',w:3},`items.${i}.date`,x.date)}
+     ${F({l:'Se repite',t:'select',w:3,o:EXP_REC},`items.${i}.rec`,x.rec)}${x.rec?F({l:'Hasta (si lo das de baja)',t:'date',w:3},`items.${i}.until`,x.until):''}${F({l:'Notas',w:x.rec?5:8},`items.${i}.notes`,x.notes)}
+     <div class="fld" style="grid-column:span 1;display:flex;align-items:flex-end"><button class="ib red" data-act="expdel" data-i="${i}" title="Eliminar">${ic('trash')}</button></div></div>
+     ${x.rec?`<div class="hint" style="margin:4px 0 0">En ${y} suma ${money(expInYear(x,y,true),'EUR')} hasta hoy${expInYear(x,y,false)!==expInYear(x,y,true)?` (${money(expInYear(x,y,false),'EUR')} en todo el año)`:''}.</div>`:''}</div>`}).join(''):'<div class="hint">Aún no hay gastos en este año. Apunta la cuota de la agencia, la publicidad, la formación, el móvil… para ver lo que ganas de verdad.</div>'}</div>
+   <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="exppdf">${ic('pdf')}Informe para la gestoría (PDF)</button><button class="btn" data-act="expcsv">${ic('save')}Descargar para Excel</button></div></div>`}
+function expRows(y){return S.expenses.items.map(x=>({x,v:round2(expInYear(x,y,false))})).filter(r=>r.v).sort((a,b)=>(a.x.date||'').localeCompare(b.x.date||''))}
+function expCSV(y){const inc=incomeYear(y),n=v=>String(round2(v)).replace('.',','),q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const L=[['INGRESOS (tu parte cobrada)'],['Fecha de cobro','Reserva','Cliente','Proveedor / factura','Importe']];
+  inc.got.forEach(({q:qq,l,v})=>L.push([fD(l.paidDate),qq.ref,clientName(qq),lineName(l),n(v)]));L.push(['','','','Total ingresos',n(inc.gotT)],[]);
+  L.push(['GASTOS'],['Fecha','Concepto','Tipo','Se repite','Importe en '+y]);const er=expRows(y);er.forEach(({x,v})=>L.push([fD(x.date),x.concept,x.cat,EXP_REC.find(r=>r[0]===(x.rec||''))[1],n(v)]));
+  const tg=er.reduce((a,r)=>a+r.v,0);L.push(['','','','Total gastos',n(tg)],[],['RESUMEN'],['Ingresos',n(inc.gotT)],['Gastos',n(tg)],['Beneficio',n(inc.gotT-tg)]);
+  return'\ufeff'+L.map(r=>r.map(q).join(';')).join('\r\n')}
+function expDoc(y){const inc=incomeYear(y),er=expRows(y),tg=round2(er.reduce((a,r)=>a+r.v,0)),s=S.settings,th=t=>({text:t,bold:true,fontSize:8,color:'#FFFFFF',fillColor:PC.bur}),c=t=>({text:String(t??''),fontSize:8.5}),r=t=>({text:t,fontSize:8.5,alignment:'right'});
+  return{pageSize:'A4',pageMargins:[40,50,40,50],defaultStyle:{font:'Sans',fontSize:9,color:'#3b2a2f'},
+   content:[{text:`Ingresos y gastos ${y}`,font:'Serif',fontSize:24,bold:true,color:PC.bur},{text:`${s.ownerName||''}${s.agencyName?' · '+s.agencyName:''} · Agente asociada a ${hostAg()}`,margin:[0,2,0,16],color:'#7a6a60'},
+    {table:{widths:['*','*','*'],body:[[{text:'Ingresos cobrados',fontSize:8,color:'#7a6a60'},{text:'Gastos',fontSize:8,color:'#7a6a60'},{text:'Beneficio',fontSize:8,color:'#7a6a60'}],[{text:money(inc.gotT,'EUR'),fontSize:15,bold:true},{text:money(tg,'EUR'),fontSize:15,bold:true},{text:money(inc.gotT-tg,'EUR'),fontSize:15,bold:true,color:PC.bur}]]},layout:'noBorders',margin:[0,0,0,16]},
+    {text:'Ingresos (tu parte de las comisiones, por fecha de cobro)',bold:true,margin:[0,4,0,6]},
+    inc.got.length?{table:{headerRows:1,widths:['auto','auto','*','*','auto'],body:[[th('Cobro'),th('Reserva'),th('Cliente'),th('Proveedor / factura'),th('Importe')],...inc.got.map(({q:qq,l,v})=>[c(fD(l.paidDate)),c(qq.ref),c(clientName(qq)),c(lineName(l)),r(money(v,'EUR'))]),[{text:'Total',bold:true,colSpan:4,fontSize:8.5},{},{},{},{text:money(inc.gotT,'EUR'),bold:true,fontSize:8.5,alignment:'right'}]]},layout:'lightHorizontalLines'}:{text:'Sin comisiones cobradas este año.',color:'#7a6a60'},
+    {text:'Gastos',bold:true,margin:[0,16,0,6]},
+    er.length?{table:{headerRows:1,widths:['auto','*','auto','auto','auto'],body:[[th('Fecha'),th('Concepto'),th('Tipo'),th('Se repite'),th('Importe')],...er.map(({x,v})=>[c(fD(x.date)),c(x.concept),c(x.cat),c(EXP_REC.find(z=>z[0]===(x.rec||''))[1]),r(money(v,'EUR'))]),[{text:'Total',bold:true,colSpan:4,fontSize:8.5},{},{},{},{text:money(tg,'EUR'),bold:true,fontSize:8.5,alignment:'right'}]]},layout:'lightHorizontalLines'}:{text:'Sin gastos apuntados.',color:'#7a6a60'},
+    {text:`Generado el ${fD(todayISO())} con el Cotizador de ${s.agencyName||''}.`,fontSize:7.5,color:'#9a8a80',margin:[0,20,0,0]}]}}
+
+/* ================= Objetivos del año ================= */
+function goalsCard(y,accY,sales,prof){const g=(S.settings.goals||{})[y]||{},t=todayISO(),cur=String(y)===t.slice(0,4);
+  const frac=cur?(daysBetween(`${y}-01-01`,t)+1)/(new Date(y,1,29).getDate()===29?366:365):String(y)<t.slice(0,4)?1:0;
+  const main=S.settings.defaultCurrency||'EUR';
+  const rows=[['res','Reservas',accY.length,v=>String(Math.round(v))],['com','Tu comisión',prof[main]||0,v=>money(v,main)],['sales','Ventas',sales[main]||0,v=>money(v,main)]].filter(r=>num(g[r[0]])>0);
+  return`<div class="card" style="margin-bottom:18px" data-scope="settings"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">🎯 Tus objetivos de ${y}<span style="flex:1"></span><button class="btn sm" data-act="goaledit">${rows.length?'Cambiar objetivos':'Ponerte objetivos'}</button></h3>
+   ${rows.length?rows.map(([k,l,v,f])=>{const goal=num(g[k]),pct=Math.min(100,v/goal*100),pace=goal*frac,diff=v-pace;
+     return`<div class="goal"><div class="gl"><b>${l}</b><span>${f(v)} de ${f(goal)} · <b>${Math.round(v/goal*100)} %</b></span></div><div class="gbar"><i style="width:${pct}%"></i>${cur?`<em style="left:${Math.min(100,frac*100)}%" title="Dónde deberías ir hoy"></em>`:''}</div>
+       ${cur&&frac<1?`<div class="gp ${diff>=0?'g':'r'}">${diff>=0?`✨ Vas por delante del ritmo (+${f(Math.abs(diff))})`:`Para ir al ritmo te faltan ${f(Math.abs(diff))}`}</div>`:v>=goal?'<div class="gp g">🎉 ¡Objetivo cumplido!</div>':''}</div>`}).join('')
+   :'<div class="hint" style="margin:0">Ponte una meta para este año (reservas, comisión o ventas) y aquí verás cómo vas y si llevas buen ritmo.</div>'}
+   <div class="goaled" style="display:none"><div class="grid">${F({l:'Reservas',t:'number',w:4},`goals.${y}.res`,g.res)}${F({l:'Tu comisión',t:'money',w:4},`goals.${y}.com`,g.com)}${F({l:'Ventas',t:'money',w:4},`goals.${y}.sales`,g.sales)}</div><button class="btn sm pri" data-act="goalok">${ic('check')}Listo</button></div></div>`}
+
+/* ================= Embudo de ventas ================= */
+const LOST_R=['Precio','Fechas o disponibilidad','Lo reservó por su cuenta','Eligió otra agencia','Pospone el viaje','Otro'];
+function funnelCard(y){const Y=String(y),t=todayISO();const qs=S.quotes.filter(q=>String(q.createdAt||'').startsWith(Y));
+  const reqOnly=(REQ.items||[]).filter(it=>String(it.ts||'').startsWith(Y)&&!REQ.state[it.id]?.quoteId);
+  const src=q=>clientOf(q)?.source||'Sin indicar',sentQ=q=>q.status!=='borrador'||!!q.sentAt;
+  const G={};const g=k=>G[k]=G[k]||{c:0,p:0,r:0,v:0,m:0};
+  qs.forEach(q=>{const x=g(src(q));x.c++;if(sentQ(q))x.p++;if(q.status==='aceptada'){x.r++;x.v+=calc(q).total;const p=profitOf(q);if(p.has)x.m+=p.profit}});
+  reqOnly.forEach(()=>g('Formulario web (sin cotizar)').c++);
+  const T=Object.values(G).reduce((a,x)=>({c:a.c+x.c,p:a.p+x.p,r:a.r+x.r}),{c:0,p:0,r:0});
+  const lost={};qs.filter(q=>q.status==='rechazada').forEach(q=>{const k=q.lostReason||'Sin motivo indicado';lost[k]=(lost[k]||0)+1});
+  const silent=qs.filter(q=>q.status==='enviada'&&(q.sentAt||String(q.createdAt).slice(0,10))<addDays(t,-30)).length;if(silent)lost['Sin respuesta (más de 30 días)']=silent;
+  const pc=(a,b)=>b?Math.round(a/b*100)+' %':'—';const st=[['Consultas',T.c],['Propuestas enviadas',T.p],['Reservas',T.r]];
+  return`<div class="card" style="margin-top:18px"><h3>Embudo de ventas · ${y}</h3>
+   ${T.c?`<div class="fun">${st.map(([l,v],i)=>`<div class="fs"><div class="fb" style="width:${Math.max(6,v/T.c*100)}%"><b>${v}</b></div><span>${l}${i?` <em>${pc(v,st[i-1][1])} del paso anterior</em>`:''}</span></div>`).join('')}</div>
+   <div class="hint">De cada 10 consultas, <b>${T.c?Math.round(T.r/T.c*10):0}</b> acaban en reserva. ${T.p<T.c*.7?'Muchas consultas no llegan a propuesta: responde rápido con «Respuesta rápida» en Solicitudes.':T.r<T.p*.4?'Se te escapan más en el paso de propuesta a reserva: haz seguimiento a los 3 días.':''}</div>
+   <div class="tw"><table class="rtbl" style="margin-top:8px"><tr><th>De dónde vienen</th><th class="n">Consultas</th><th class="n">Propuestas</th><th class="n">Reservas</th><th class="n">Conversión</th><th class="n">Ventas</th><th class="n">Tu comisión</th></tr>
+    ${Object.entries(G).sort((a,b)=>b[1].r-a[1].r||b[1].c-a[1].c).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="n">${x.c}</td><td class="n">${x.p}</td><td class="n">${x.r}</td><td class="n"><b>${pc(x.r,x.c)}</b></td><td class="n">${x.v?money(x.v,'EUR'):'—'}</td><td class="n">${x.m?money(x.m,'EUR'):'—'}</td></tr>`).join('')}</table></div>
+   ${Object.keys(lost).length?`<h4>Por qué no reservaron</h4>${Object.entries(lost).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><div><i style="width:${v/Math.max(...Object.values(lost))*100}%"></i></div><b>${v}</b></div>`).join('')}<div class="hint">Cuando marques una cotización como «Rechazada», elige el motivo en «Datos generales».</div>`:''}`
+   :'<div class="hint" style="margin:0">Aún no hay consultas este año.</div>'}</div>`}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.sync-st{font-size:13.5px;line-height:1.5}.goal{margin:10px 0 14px}.gl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}.gl span{color:var(--muted)}.gl span b{color:var(--ink,#3b2a2f)}
+.gbar{position:relative;height:12px;background:#f1e9df;border-radius:6px;margin-top:6px}.gbar i{position:absolute;inset:0 auto 0 0;background:var(--bur);border-radius:6px}.gbar em{position:absolute;top:-4px;bottom:-4px;width:2px;background:#C19A5B}
+.gp{font-size:12.5px;margin-top:5px}.gp.g{color:#23874b}.gp.r{color:#b3261e}
+.fun{margin:4px 0 6px}.fs{display:flex;align-items:center;gap:12px;margin:7px 0}.fb{background:var(--bur);color:#fff;border-radius:8px;padding:7px 10px;min-width:44px;box-sizing:border-box}.fs:nth-child(2) .fb{background:#9a3a57}.fs:nth-child(3) .fb{background:#C19A5B}.fs span{font-size:13.5px;white-space:nowrap}.fs em{color:var(--muted);font-style:normal;font-size:12px}
+.kpi b.r{color:#b3261e}.opv{font-size:13px;margin-bottom:10px;line-height:1.5}.opv b{color:#C19A5B;letter-spacing:1px}
+</style>`);
+
+/* ================= Carruseles para Instagram (1080 × 1350) ================= */
+const CAR={style:'crema',photo:'',slides:[]};
+function carSlides(p){const body=String(p.body||'').trim();let parts;
+  const byDia=body.split(/\n?\s*(?:diapositiva|slide|d)\s*\d+\s*[:.\-–]\s*/i).map(s=>s.trim()).filter(Boolean);
+  if(/(?:diapositiva|slide)\s*\d+/i.test(body))parts=byDia;else if(/\n\s*\n/.test(body))parts=body.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);else parts=body.split('\n').map(s=>s.trim()).filter(Boolean);
+  const slides=[{k:'cover',h:p.hook||socTitle(p),t:p.screen&&p.screen!==p.hook?p.screen:''}];
+  parts.slice(0,8).forEach((x,i)=>{const m=x.match(/^([^:\n]{2,60}):\s*([\s\S]+)$/);slides.push(m?{k:'txt',h:m[1].trim(),t:m[2].trim(),n:i+1}:x.length<70?{k:'txt',h:x,t:'',n:i+1}:{k:'txt',h:'',t:x,n:i+1})});
+  slides.push({k:'end',h:p.cta||S.social.week[socWd(p.date)]?.cta||'¿Te ayudo a organizar tu viaje?',t:''});return slides}
+function carWrap(ctx,text,maxW){const out=[];for(const para of String(text).split('\n')){let line='';for(const w of para.split(/\s+/)){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}out.push(line)}return out}
+function carFit(ctx,text,font,size,min,maxW,maxH,lh){let s=size,L;do{ctx.font=font.replace('S',s+'px');L=carWrap(ctx,text,maxW);if(L.length*s*lh<=maxH)break;s-=4}while(s>min);return{s,L}}
+const carImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function carDraw(slides,style,photoSrc){await document.fonts.ready;try{await Promise.all(["700 40px 'Cormorant Garamond'","italic 500 40px 'Cormorant Garamond'","400 30px Montserrat","600 30px Montserrat","500 30px Cinzel"].map(f=>document.fonts.load(f,'ÁáÑñ')))}catch(_){}
+  const W=1080,H=1350,dark=style==='burdeos',BG=dark?'#74072A':'#FBF6EF',INK=dark?'#FBF6EF':'#3b2a2f',ACC=dark?'#E3C58E':'#74072A',GOLD='#C19A5B';
+  const logo=await carImg(dark?ASSETS.mono:(S.settings.logo||ASSETS.logoH)),photo=await carImg(photoSrc),ig=(S.settings.instagram||'@magicbysoraya').replace(/^(?!@)/,'@');
+  const total=slides.length;
+  return slides.map((s,i)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle=BG;x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+    const frame=()=>{x.strokeStyle=GOLD;x.lineWidth=3;x.strokeRect(44,44,W-88,H-88);x.lineWidth=1;x.strokeRect(58,58,W-116,H-116)};
+    const center=(L,size,y0,lh,color,font)=>{x.fillStyle=color;x.textAlign='center';x.font=font.replace('S',size+'px');L.forEach((l,k)=>x.fillText(l,W/2,y0+k*size*lh))};
+    if(s.k==='cover'&&photo){const r=Math.max(W/photo.width,H/photo.height),pw=photo.width*r,ph=photo.height*r;x.drawImage(photo,(W-pw)/2,(H-ph)/2,pw,ph);
+      const g=x.createLinearGradient(0,H*.35,0,H);g.addColorStop(0,'rgba(40,6,18,0)');g.addColorStop(1,'rgba(60,4,22,.92)');x.fillStyle=g;x.fillRect(0,0,W,H);
+      const f=carFit(x,s.h,"700 S 'Cormorant Garamond'",104,56,W-200,520,1.08);center(f.L,f.s,H-170-(f.L.length-1)*f.s*1.08,1.08,'#FBF6EF',"700 S 'Cormorant Garamond'");
+      if(s.t){x.font="600 30px Montserrat";x.fillStyle='#E3C58E';x.textAlign='center';x.fillText(s.t.toUpperCase(),W/2,H-95)}
+      else{x.font="500 28px Cinzel";x.fillStyle='#E3C58E';x.textAlign='center';x.fillText('DESLIZA  →',W/2,H-95)}
+      return c}
+    frame();
+    if(s.k==='cover'){x.font="500 30px Cinzel";x.fillStyle=GOLD;x.textAlign='center';x.fillText('✦  '+(S.settings.agencyName||'Magic by Soraya').toUpperCase()+'  ✦',W/2,190);
+      const f=carFit(x,s.h,"700 S 'Cormorant Garamond'",116,60,W-220,640,1.1);const y0=H/2-(f.L.length*f.s*1.1)/2+f.s*.8;center(f.L,f.s,y0,1.1,ACC,"700 S 'Cormorant Garamond'");
+      if(s.t){const g=carFit(x,s.t,"italic 500 S 'Cormorant Garamond'",54,34,W-260,160,1.2);center(g.L,g.s,y0+f.L.length*f.s*1.1+40,1.2,INK,"italic 500 S 'Cormorant Garamond'")}
+      x.font="500 28px Cinzel";x.fillStyle=GOLD;x.textAlign='center';x.fillText('DESLIZA  →',W/2,H-150)}
+    else if(s.k==='txt'){x.font="700 150px 'Cormorant Garamond'";x.fillStyle=dark?'rgba(227,197,142,.35)':'rgba(193,154,91,.4)';x.textAlign='left';x.fillText(String(s.n).padStart(2,'0'),120,270);
+      let y=420;if(s.h){const f=carFit(x,cap(s.h),"700 S 'Cormorant Garamond'",96,50,W-240,380,1.1);x.fillStyle=ACC;x.textAlign='left';x.font=`700 ${f.s}px 'Cormorant Garamond'`;f.L.forEach((l,k)=>x.fillText(l,120,y+k*f.s*1.1));y+=f.L.length*f.s*1.1+20;
+        x.fillStyle=GOLD;x.fillRect(120,y,90,4);y+=70}
+      if(s.t){const f=carFit(x,cap(s.t),"400 S Montserrat",52,28,W-240,H-y-230,1.45);x.fillStyle=INK;x.textAlign='left';x.font=`400 ${f.s}px Montserrat`;f.L.forEach((l,k)=>x.fillText(l,120,y+f.s+k*f.s*1.45))}}
+    else{x.font="500 30px Cinzel";x.fillStyle=GOLD;x.textAlign='center';x.fillText('✦',W/2,300);
+      const f=carFit(x,s.h,"700 S 'Cormorant Garamond'",92,50,W-240,420,1.12);center(f.L,f.s,420,1.12,ACC,"700 S 'Cormorant Garamond'");
+      let y=420+f.L.length*f.s*1.12+40;x.font="600 40px Montserrat";x.fillStyle=INK;x.textAlign='center';x.fillText(ig,W/2,y);
+      x.font="400 30px Montserrat";x.fillText('Guarda esta publicación para tu próximo viaje 🤍',W/2,y+70);
+      if(logo){const lw=Math.min(520,logo.width),lh=logo.height*lw/logo.width;x.drawImage(logo,(W-lw)/2,H-170-lh,lw,lh)}}
+    if(s.k!=='cover'||!photo){x.font="600 24px Montserrat";x.fillStyle=dark?'rgba(251,246,239,.7)':'rgba(59,42,47,.55)';x.textAlign='right';x.fillText(`${i+1} / ${total}`,W-110,H-100);
+      if(s.k==='txt'){x.textAlign='left';x.fillText(ig,110,H-100)}}
+    return c})}
+async function carOpen(id){const p=socPost(id);if(!p)return;CAR.id=id;CAR.slides=carSlides(p);if(!S.gallery.some(g=>g.id===CAR.photo))CAR.photo='';
+  $('.modal.car')?.remove();const m=document.createElement('div');m.className='modal car';m.innerHTML=`<div class="mbox" style="max-width:760px"><h3>Imágenes del carrusel</h3>
+   <p class="muted" style="margin:0 0 10px;line-height:1.5">Se crean a partir del gancho, de «Qué cuentas» (una diapositiva por cada «Diapositiva N:», párrafo o línea) y de la llamada a la acción. Formato vertical de Instagram (1080 × 1350).</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b style="font-size:13px">Estilo:</b><button class="chip${CAR.style==='crema'?' on':''}" data-car="style" data-v="crema">Crema</button><button class="chip${CAR.style==='burdeos'?' on':''}" data-car="style" data-v="burdeos">Burdeos</button>
+    <span style="flex:1"></span><select class="in" data-car="photo" style="width:auto;max-width:260px"><option value="">Portada sin foto</option>${S.gallery.map(g=>`<option value="${g.id}" ${g.id===CAR.photo?'selected':''}>Foto: ${esc(g.name)}</option>`).join('')}</select></div>
+   <div class="carprev"><div class="hint" style="margin:0">Preparando las imágenes…</div></div>
+   <div class="rbtns" style="margin-top:12px"><button class="btn pri" data-car="share">${ic('save')}Guardar las imágenes</button><button class="btn" data-car="close">Cerrar</button></div>
+   ${S.gallery.length?'':'<div class="hint">Para poner una foto en la portada, súbela antes a Ajustes › Galería de imágenes.</div>'}</div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click',async e=>{const b=e.target.closest('[data-car]');if(e.target===m||b?.dataset.car==='close'){m.remove();return}if(!b)return;
+    if(b.dataset.car==='style'){CAR.style=b.dataset.v;$$('[data-car=style]',m).forEach(x=>x.classList.toggle('on',x===b));carPreview(m)}
+    if(b.dataset.car==='share')carShare(m)});
+  m.addEventListener('change',e=>{if(e.target.dataset.car==='photo'){CAR.photo=e.target.value;carPreview(m)}});
+  carPreview(m)}
+async function carPreview(m){const g=S.gallery.find(x=>x.id===CAR.photo);CAR.canv=await carDraw(CAR.slides,CAR.style,g?.img);const box=$('.carprev',m);box.innerHTML='';
+  CAR.canv.forEach(c=>{const im=document.createElement('img');im.src=c.toDataURL('image/jpeg',.8);im.alt='Diapositiva';box.appendChild(im)})}
+async function carShare(m){if(!CAR.canv)return;const t=toastBusy('Preparando las imágenes…');const p=socPost(CAR.id);const base=(socTitle(p)||'Carrusel').replace(/[\\/:*?"<>|]/g,'').slice(0,40);
+  const files=await Promise.all(CAR.canv.map((c,i)=>new Promise(r=>c.toBlob(b=>r(new File([b],`${base} ${i+1}.jpg`,{type:'image/jpeg'})),'image/jpeg',.92))));t.remove();
+  if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});toast('Elige «Guardar imágenes» para tenerlas en Fotos ✨',4500)}catch(_){}return}
+  files.forEach((f,i)=>setTimeout(()=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)},i*300));toast('Imágenes descargadas ✨')}
+
+/* ================= Acciones ================= */
+async function negAct(a,b){
+  if(a.startsWith('sync'))return syncAct(a);
+  const qq=()=>S.cur&&S.cur.id===b.dataset.q?S.cur:S.quotes.find(x=>x.id===b.dataset.q);
+  switch(a){
+    case'opprep':await opPrepare(false);return true;
+    case'opcopy':{const q=qq();try{await navigator.clipboard.writeText(opMsg(q));toast('Mensaje copiado ✨')}catch(e){toast('No se pudo copiar')}q.flags={...(q.flags||{}),survey:true};if(q===S.cur)touch();else await DB.put('quotes',clone(q));setTimeout(render,600);return true}
+    case'expadd':S.expenses.items.push({id:uid(),date:todayISO(),concept:'',cat:EXP_CATS[0],amount:'',rec:'',until:'',notes:''});await expSave();render();setTimeout(()=>{const el=$(`[data-b="items.${S.expenses.items.length-1}.concept"]`);el?.scrollIntoView({block:'center'});el?.focus()},40);return true;
+    case'expdel':if(confirm('¿Eliminar este gasto?')){S.expenses.items.splice(+b.dataset.i,1);await expSave();render()}return true;
+    case'exppdf':{const t=toastBusy('Generando el informe…');try{const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(expDoc(agYear)).getBlob(res)}catch(err){rej(err)}});t.remove();await saveOrShare(blob,`Ingresos y gastos ${agYear}.pdf`,'application/pdf')}catch(err){t.remove();console.error(err);toast('No se pudo generar el informe')}return true}
+    case'expcsv':await saveOrShare(new Blob([expCSV(agYear)],{type:'text/csv;charset=utf-8'}),`Ingresos y gastos ${agYear}.csv`,'text/csv');return true;
+    case'goaledit':{const e=b.closest('.card').querySelector('.goaled');e.style.display=e.style.display==='none'?'':'none';return true}
+    case'goalok':render();toast('Objetivos guardados ✨');return true;
+    case'carousel':carOpen(b.dataset.id);return true}
+  return false}
+document.head.insertAdjacentHTML('beforeend',`<style>.carprev{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:52vh;overflow:auto}.carprev img{width:100%;border-radius:6px;box-shadow:0 1px 4px #0002}.chip.on{background:var(--bur);color:#fff;border-color:var(--bur)}</style>`);
+
 /* ================= Arranque ================= */
 (async function init(){
   try{await DB.open()}catch(e){document.body.innerHTML='<p style="padding:40px">No se pudo abrir el almacenamiento local de este navegador.</p>';return}
   const st=await DB.get('meta','settings');if(st)S.settings={...clone(DEFAULT_SETTINGS),...st.value};
   if(['Depósito del 30 % para confirmar la reserva. Resto 45 días antes de la salida.','Depósito para confirmar la reserva (100 € o el 50 % del total, según los gastos de cancelación), a abonar en el momento de reservar (como máximo en 24 horas). Resto del importe 5 semanas antes de la salida. No se admiten pagos fraccionados.'].includes(S.settings.defaultPayment)){S.settings.defaultPayment=DEFAULT_SETTINGS.defaultPayment;saveSettings()}
   S.quotes=(await DB.all('quotes')).map(q=>{const had=has(q.commission)&&!(q.coms||[]).length;migrate(q);if(had)DB.put('quotes',clone(q));return q});
-  for(const q of S.quotes)if(q.status==='aceptada'&&!has(q.agentShare)&&has(S.settings.agentShare)){q.agentShare=S.settings.agentShare;DB.put('quotes',clone(q))}S.clients=await DB.all('clients');await reqLoad();await galLoad();await socLoad();
+  for(const q of S.quotes)if(q.status==='aceptada'&&!has(q.agentShare)&&has(S.settings.agentShare)){q.agentShare=S.settings.agentShare;DB.put('quotes',clone(q))}S.clients=await DB.all('clients');await reqLoad();await galLoad();await socLoad();await expLoad();await syncLoad();
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
   render();
-  if(S.settings.formsUrl&&S.settings.formsKey&&navigator.onLine)reqFetch(true);
+  if(S.settings.formsUrl&&S.settings.formsKey&&navigator.onLine){reqFetch(true);if(SYNC.on)setTimeout(()=>syncCheck(),1500);if(!S.settings.opinionUrl)setTimeout(()=>opPrepare(true),4000)}
 })();
 </script>
 </body>
