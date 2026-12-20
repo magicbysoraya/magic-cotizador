@@ -631,7 +631,7 @@ function renderChrome(){
   const r=route(),v=r.view==='gallery'?'settings':r.view==='q'?((S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id))?.status==='aceptada'?(bookInfo(S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id)).k==='past'?'done':'bookings'):'list'):r.view;
   const nb=reqNew(),na=avisoUrgent();
   $('#nav').innerHTML=[['home','home','Inicio'],['requests','inbox','Solicitudes'],['list','doc','Cotizaciones'],['bookings','bag','Reservas'],['done','flag','Viajes realizados'],['clients','users','Clientes'],['social','insta','Redes'],['agency','building','Agencia'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}${k==='home'&&na?`<b class="nb">${na}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.6.1${syncFoot()}`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.6.2${syncFoot()}`;
 }
 async function render(){
   const r=route();
@@ -3112,7 +3112,7 @@ function planParse(txt){let s=String(txt||'').trim();const a=s.indexOf('{'),z=s.
   const from=d.semana&&iso.test(d.semana)?d.semana:posts[0].date,to=posts[posts.length-1].date>addDays(from,6)?posts[posts.length-1].date:addDays(from,6);
   const stories=(d.stories||d.historias||[]).map(x=>({date:x.fecha||x.dia||'',items:(x.ideas||x.items||[]).map(String)})).filter(x=>iso.test(x.date));
   const DIAS=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];const series=(d.series||[]).map(x=>({name:String(x.nombre||x.name||'').trim(),day:Math.max(0,DIAS.indexOf(sNorm(x.dia||'lunes'))),replaces:x.sustituye||''})).filter(x=>x.name);
-  return{isSeries:d.tipo==='series',series,id:d.id||('plan-'+from),from,to,title:d.titulo||`Plan de la semana del ${fD(from)}`,analysis:d.analisis||'',keys:(d.claves||[]).map(String),horarios:d.horarios||'',stories,posts}}
+  return{isSeries:d.tipo==='series',series,replaces:(d.reemplaza||[]).map(String),dropSeries:(d.quitar_series||[]).map(String),id:d.id||('plan-'+from),from,to,title:d.titulo||`Plan de la semana del ${fD(from)}`,analysis:d.analisis||'',keys:(d.claves||[]).map(String),horarios:d.horarios||'',stories,posts}}
 function planOpen(){$('.modal.plan')?.remove();const m=document.createElement('div');m.className='modal plan';
   m.innerHTML=`<div class="mbox" style="max-width:720px"><h3>Cargar el plan de la semana</h3>
    <p class="muted" style="margin:0 0 10px;line-height:1.5">Pega aquí el plan que te ha preparado Claude (el bloque que empieza por <b>{</b>) o abre el archivo.</p>
@@ -3128,16 +3128,17 @@ function planOpen(){$('.modal.plan')?.remove();const m=document.createElement('d
     if(k==='ok')await planApply(m)});
   $('#plantxt',m).addEventListener('input',e=>{const v=e.target.value.trim();if(v.endsWith('}'))show(v)})}
 function planPreview(m){const P=planPending,clash=S.social.posts.filter(p=>p.date>=P.from&&p.date<=P.to&&p.status==='idea'&&p.planId!==P.id&&!p.star&&!has(p.hook)&&!has(p.body));
-  const again=S.social.posts.filter(p=>p.planId===P.id);
+  const again=S.social.posts.filter(p=>p.planId===P.id||P.replaces.includes(p.planId));
   $('.planprev',m).innerHTML=`<div class="card" style="margin-top:12px;box-shadow:none"><h3 style="margin-bottom:4px">${esc(P.title)}</h3><div class="muted" style="font-size:13px">Del ${fD(P.from)} al ${fD(P.to)} · ${P.posts.length} publicaciones${P.stories.length?` · Stories para ${P.stories.length} días`:''}</div>${P.series.length?`<div class="hint">Series: ${P.series.map(x=>`<b>${esc(x.name)}</b> (${['lunes','martes','miércoles','jueves','viernes','sábado','domingo'][x.day]})`).join(' · ')}</div>`:''}
    ${P.posts.map(p=>`<div class="sprow" style="cursor:default"><span class="sdot" style="background:${SOC_CATS[p.cat].c}"></span><b>${esc(cap(fDlong(p.date,{weekday:'short',day:'numeric'})))} ${esc(p.time)}</b><span class="spt">${p.serie?`<b>${esc(p.serie)}${p.seriesN?' #'+p.seriesN:''}</b> · `:''}${esc(p.title||p.hook)}</span><span class="muted">${esc(p.fmt)} · ${SOC_CATS[p.cat].s}</span></div>`).join('')}
    ${again.length?`<div class="hint">Ya cargaste este plan antes: se sustituirán sus ${again.length} publicaciones (las que ya hayas grabado o publicado se conservan).</div>`:''}
    ${clash.length?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="planclean" ${P.isSeries?'':'checked'}> Quitar las ${clash.length} ideas sin empezar que ya había en esos días (las del plan de 30 días)</label>`:''}
    <div class="rbtns" style="margin-top:12px"><button class="btn pri" data-plan="ok">${ic('check')}Añadir al calendario</button></div></div>`}
 async function planApply(m){const P=planPending;if(!P)return;const clean=$('#planclean',m)?.checked;
-  S.social.posts=S.social.posts.filter(p=>{if(p.planId===P.id)return p.status!=='idea';if(clean&&p.date>=P.from&&p.date<=P.to&&p.status==='idea'&&!p.star&&!has(p.hook)&&!has(p.body))return false;return true});
+  S.social.posts=S.social.posts.filter(p=>{if(p.planId===P.id||P.replaces.includes(p.planId))return p.status!=='idea';if(clean&&p.date>=P.from&&p.date<=P.to&&p.status==='idea'&&!p.star&&!has(p.hook)&&!has(p.body))return false;return true});
   const SR=S.social.series=S.social.series||[];
   for(const x of P.series){let sr=SR.find(s=>sNorm(s.name)===sNorm(x.name));if(!sr&&x.replaces)sr=SR.find(s=>sNorm(s.name)===sNorm(x.replaces));if(sr){sr.name=x.name;sr.day=x.day}else SR.push({id:uid(),name:x.name,day:x.day})}
+  for(const n of P.dropSeries){const i=SR.findIndex(s=>sNorm(s.name)===sNorm(n));if(i>=0&&!S.social.posts.some(p=>p.series===SR[i].id))SR.splice(i,1)}
   P.posts.forEach(x=>{const{serie,...o}=x;const sr=serie&&SR.find(s=>sNorm(s.name)===sNorm(serie));if(sr){o.series=sr.id;if(!has(o.seriesN))o.seriesN=socNextN(sr.id)}else o.seriesN='';S.social.posts.push(socNewPost({...o,planId:P.id}))});
   S.social.plans=(S.social.plans||[]).filter(x=>x.id!==P.id);if(!P.isSeries)S.social.plans.push({id:P.id,from:P.from,to:P.to,title:P.title,analysis:P.analysis,keys:P.keys,horarios:P.horarios,stories:P.stories,loadedAt:new Date().toISOString()});
   S.social.plans=S.social.plans.sort((a,b)=>a.from.localeCompare(b.from)).slice(-12);
