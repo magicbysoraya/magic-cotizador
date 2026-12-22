@@ -1867,6 +1867,8 @@ function presupuestoWeb(b) {
     fila[0] = new Date(); fila[1] = 'Pendiente';
     resp.forEach(function (x) { fila[cab.indexOf(x[0])] = celda(x[1]); });
     h.appendRow(fila);
+    const n = h.getLastRow();
+    cab.forEach(function (c, i) { if (/^Fecha/.test(c) && fila[i]) h.getRange(n, i + 1).setNumberFormat('dd/mm/yyyy'); });
   } finally { lock.releaseLock(); }
   if (MailApp.getRemainingDailyQuota() < 3) return salida({ ok: true, sinEmail: true });
   const leg = resp.map(function (x) { return [x[0], fmt(x[1])]; });
