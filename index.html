@@ -1865,7 +1865,7 @@ function presupuestoWeb(b) {
     resp.forEach(function (x) { if (cab.indexOf(x[0]) < 0) { cab.push(x[0]); h.getRange(1, cab.length).setValue(x[0]).setFontWeight('bold'); } });
     const fila = cab.map(function () { return ''; });
     fila[0] = new Date(); fila[1] = 'Pendiente';
-    resp.forEach(function (x) { fila[cab.indexOf(x[0])] = celda(x[1]); });
+    resp.forEach(function (x) { fila[cab.indexOf(x[0])] = /^¿Cuándo/.test(x[0]) ? "'" + x[1] : celda(x[1]); });
     h.appendRow(fila);
     const n = h.getLastRow();
     cab.forEach(function (c, i) { if (/^Fecha/.test(c) && fila[i]) h.getRange(n, i + 1).setNumberFormat('dd/mm/yyyy'); });
