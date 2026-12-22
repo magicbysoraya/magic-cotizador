@@ -631,7 +631,7 @@ function renderChrome(){
   const r=route(),v=r.view==='gallery'?'settings':r.view==='q'?((S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id))?.status==='aceptada'?(bookInfo(S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id)).k==='past'?'done':'bookings'):'list'):r.view;
   const nb=reqNew(),na=avisoUrgent();
   $('#nav').innerHTML=[['home','home','Inicio'],['requests','inbox','Solicitudes'],['list','doc','Cotizaciones'],['bookings','bag','Reservas'],['done','flag','Viajes realizados'],['clients','users','Clientes'],['social','insta','Redes'],['agency','building','Agencia'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}${k==='home'&&na?`<b class="nb">${na}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.7${syncFoot()}`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.8${syncFoot()}`;
 }
 async function render(){
   const r=route();
@@ -1701,7 +1701,7 @@ function viewRequests(){
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 4)
+function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 5)
    - Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
      y se las entrega a la app solo si la clave coincide. Escribe la columna "Estado"
      de esas hojas cuando cambias el estado desde la app.
@@ -1711,6 +1711,9 @@ function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con
    - Guías gratis de la web: guarda a cada persona que pide una guía en la hoja
      "Magic by Soraya | Presupuesto · Guías gratis" (la verás en Solicitudes) y le envía
      la guía por email desde tu Gmail. También te avisa a ti con un email.
+   - Formularios de presupuesto de la web: guarda cada solicitud en la hoja
+     "Magic by Soraya | Presupuesto web · (destino)", envía al cliente un email de
+     confirmación y te avisa a ti.
    - La primera vez, elige la función "autorizar" arriba y pulsa Ejecutar para dar permisos. */
 const CLAVE = '${key}';
 const EMPIEZA_POR = 'Magic by Soraya | Presupuesto';
@@ -1743,13 +1746,13 @@ function doGet(e) {
         estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, version: 4, hojas: hojas, opiniones: leerOpiniones() });
+  return salida({ ok: true, version: 5, hojas: hojas, opiniones: leerOpiniones() });
 }
 /* ---- Copia de los datos de la app en Google Drive ---- */
 function carpeta() { const it = DriveApp.getFoldersByName(CARPETA); return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA); }
 function propiedades() { return PropertiesService.getScriptProperties(); }
 function infoNube() { const pr = propiedades();
-  return { ok: true, version: 4, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
+  return { ok: true, version: 5, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
 function datosNube() { const it = carpeta().getFilesByName('datos-actuales.json');
   if (!it.hasNext()) return salida({ ok: false, error: 'vacio' });
   return ContentService.createTextOutput(it.next().getBlob().getDataAsString()).setMimeType(ContentService.MimeType.JSON); }
@@ -1759,6 +1762,7 @@ function guardarArchivo(c, nombre, datos) { const viejos = c.getFilesByName(nomb
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return salida({ ok: false, error: 'datos' }); }
   if (b && b.tipo === 'guia') return guiaPedida(b);
+  if (b && b.tipo === 'presupuesto') return presupuestoWeb(b);
   if (!CLAVE || b.k !== CLAVE) return salida({ ok: false, error: 'clave' });
   const pr = propiedades(), lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
@@ -1840,6 +1844,74 @@ function correoGuia(nombre, guia, enlace) {
     '<div style="background:#f6ede1;padding:14px 22px;font-size:11.5px;color:#8a7a70;line-height:1.5">Recibes este email porque pediste esta guía en <a href="' + WEB + '" style="color:#8a7a70">magicbysoraya.github.io</a>. Si no quieres recibir más emails, responde con la palabra BAJA.</div>' +
     '</div></div>';
 }
+/* ---- Formularios de presupuesto de la web ---- */
+const DESTINOS = { paris: 'Disneyland París', wdw: 'Walt Disney World', universal: 'Universal Orlando', crucero: 'Crucero Disney', california: 'Disneyland California' };
+function presupuestoWeb(b) {
+  if (b.web) return salida({ ok: true });
+  const d = DESTINOS[b.destino], nombre = limpio(b.nombre, 80), email = limpio(b.email, 120).toLowerCase();
+  if (!d || !nombre || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$/.test(email) || b.acepto !== true || !Array.isArray(b.respuestas)) return salida({ ok: false, error: 'datos' });
+  const fmt = function (t) { const m = t.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : t; };
+  const resp = b.respuestas.slice(0, 40).filter(function (x) { return Array.isArray(x) && x[0]; })
+    .map(function (x) { return [limpio(x[0], 80), String(x[1] || '').replace(/\\r/g, '').trim().slice(0, 1500)]; }).filter(function (x) { return x[1]; });
+  const cache = CacheService.getScriptCache(), clave = 'p' + Utilities.base64EncodeWebSafe(email + '|' + b.destino).slice(0, 200);
+  const dia = 'pd' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd'), hoy = Number(cache.get(dia) || 0);
+  if (cache.get(clave)) return salida({ ok: true, repetido: true });
+  if (hoy >= 60) return salida({ ok: false, error: 'limite' });
+  cache.put(clave, '1', 600); cache.put(dia, String(hoy + 1), 21600);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const h = hojaWeb(b.destino, d);
+    const cab = h.getRange(1, 1, 1, h.getLastColumn()).getValues()[0].map(String);
+    resp.forEach(function (x) { if (cab.indexOf(x[0]) < 0) { cab.push(x[0]); h.getRange(1, cab.length).setValue(x[0]).setFontWeight('bold'); } });
+    const fila = cab.map(function () { return ''; });
+    fila[0] = new Date(); fila[1] = 'Pendiente';
+    resp.forEach(function (x) { fila[cab.indexOf(x[0])] = celda(x[1]); });
+    h.appendRow(fila);
+  } finally { lock.releaseLock(); }
+  if (MailApp.getRemainingDailyQuota() < 3) return salida({ ok: true, sinEmail: true });
+  const leg = resp.map(function (x) { return [x[0], fmt(x[1])]; });
+  MailApp.sendEmail({ to: email, name: 'Magic by Soraya', subject: 'He recibido tu solicitud para ' + d + ' ✨', htmlBody: correoPresupuesto(nombre, d, leg),
+    body: 'Hola ' + nombre + ':\\n\\n¡Gracias por confiar en mí! He recibido tu solicitud de presupuesto para ' + d + '. Lo preparo con mucho cariño y te escribo muy pronto.\\n\\n' +
+      leg.filter(function (x) { return !/^¿Cómo me has/.test(x[0]); }).map(function (x) { return '• ' + x[0] + ': ' + x[1]; }).join('\\n') + '\\n\\nSi quieres añadir o cambiar algo, responde a este email o escríbeme por WhatsApp: ' + WHATSAPP + '\\n\\nUn abrazo mágico,\\nSoraya · Magic by Soraya' });
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), replyTo: email, subject: '🏰 Nueva solicitud de presupuesto: ' + d + ' · ' + nombre,
+    body: leg.map(function (x) { return x[0] + ':\\n   ' + x[1]; }).join('\\n') + '\\n\\nLe he enviado un email de confirmación. La verás en Solicitudes, en tu app del cotizador. Si respondes a este email, le escribes directamente.' });
+  return salida({ ok: true });
+}
+function hojaWeb(k, d) {
+  const pr = propiedades(); let ss = null; const id = pr.getProperty('hojaWeb_' + k);
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (x) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('Magic by Soraya | Presupuesto web · ' + d);
+    pr.setProperty('hojaWeb_' + k, ss.getId());
+    ss.getSheets()[0].setName(d);
+  }
+  const h = ss.getSheets()[0];
+  if (h.getLastRow() === 0) {
+    h.appendRow(['Marca temporal', 'Estado']); h.setFrozenRows(1); h.getRange(1, 1, 1, 2).setFontWeight('bold');
+    h.getRange(2, 2, 999, 1).setDataValidation(SpreadsheetApp.newDataValidation()
+      .requireValueInList(['Pendiente', 'En preparación', 'Enviado', 'Aceptado', 'Rechazado', 'Archivado'], true).setAllowInvalid(true).build());
+  }
+  return h;
+}
+function correoPresupuesto(nombre, destino, resp) {
+  const b = 'font-family:Georgia,serif;color:#74072A';
+  const filas = resp.filter(function (x) { return !/^(Nombre|Email|WhatsApp|¿Cómo me has conocido)/.test(x[0]); }).map(function (x) {
+    return '<tr><td style="padding:7px 0;border-bottom:1px solid #f0e4d2;color:#8a7a70;font-size:13px;vertical-align:top;width:42%">' + html(x[0]) + '</td>' +
+      '<td style="padding:7px 0 7px 10px;border-bottom:1px solid #f0e4d2;font-size:14px;vertical-align:top">' + html(x[1]).replace(/\\n/g, '<br>') + '</td></tr>'; }).join('');
+  return '<div style="background:#FBF6EF;padding:28px 14px;font-family:Helvetica,Arial,sans-serif;color:#3a2a24">' +
+    '<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #ecdcc4">' +
+    '<div style="background:#74072A;padding:26px 20px;text-align:center"><div style="font-family:Georgia,serif;color:#FBF6EF;font-size:28px;letter-spacing:6px">MAGIC</div>' +
+    '<div style="color:#E3C58E;font-size:11px;letter-spacing:4px;margin-top:4px">BY SORAYA · VIAJES A DESTINOS DISNEY</div></div>' +
+    '<div style="padding:28px 26px;font-size:15px;line-height:1.6">' +
+    '<p style="' + b + ';font-size:24px;margin:0 0 14px">¡Hola, ' + html(nombre) + '!</p>' +
+    '<p>Gracias por confiar en mí. He recibido tu solicitud de presupuesto para <b>' + html(destino) + '</b>. Lo preparo con mucho cariño y te escribo muy pronto ✨</p>' +
+    '<p style="' + b + ';font-size:18px;margin:22px 0 6px">Lo que me has contado</p>' +
+    '<table style="width:100%;border-collapse:collapse">' + filas + '</table>' +
+    '<p style="margin-top:20px">Si quieres añadir o cambiar algo, solo tienes que responder a este email o escribirme por <a href="' + WHATSAPP + '" style="color:#74072A;font-weight:bold">WhatsApp</a>.</p>' +
+    '<p style="margin-top:22px">Un abrazo mágico,<br><span style="' + b + ';font-size:20px">Soraya</span><br><span style="color:#8a7a70;font-size:13px">Magic by Soraya · <a href="https://instagram.com/magicbysoraya" style="color:#8a7a70">@magicbysoraya</a></span></p></div>' +
+    '<div style="background:#f6ede1;padding:14px 22px;font-size:11.5px;color:#8a7a70;line-height:1.5">Recibes este email porque pediste un presupuesto en <a href="' + WEB + '" style="color:#8a7a70">magicbysoraya.github.io</a>.</div>' +
+    '</div></div>';
+}
 /* ---- Encuesta de satisfacción ---- */
 function formOpinion() { const pr = propiedades(); let f = null; const id = pr.getProperty('formOpinion');
   if (id) { try { f = FormApp.openById(id); } catch (x) { f = null; } }
@@ -1911,7 +1983,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=4?'✓ Código de Google al día (versión 4)':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión y las guías gratis de tu web'}</span>`:''}</div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=5?'✓ Código de Google al día (versión 5)':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis y los formularios de presupuesto de tu web'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
