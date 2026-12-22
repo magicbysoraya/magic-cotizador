@@ -447,6 +447,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
+const APP_V='3.8';
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
 const LOGO=()=>S.settings.logo||ASSETS.logoH;
 
@@ -631,7 +632,7 @@ function renderChrome(){
   const r=route(),v=r.view==='gallery'?'settings':r.view==='q'?((S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id))?.status==='aceptada'?(bookInfo(S.cur&&S.cur.id===r.id?S.cur:S.quotes.find(x=>x.id===r.id)).k==='past'?'done':'bookings'):'list'):r.view;
   const nb=reqNew(),na=avisoUrgent();
   $('#nav').innerHTML=[['home','home','Inicio'],['requests','inbox','Solicitudes'],['list','doc','Cotizaciones'],['bookings','bag','Reservas'],['done','flag','Viajes realizados'],['clients','users','Clientes'],['social','insta','Redes'],['agency','building','Agencia'],['settings','gear','Ajustes']].map(([k,i,l])=>`<a href="#/${k}" class="${v===k?'on':''}">${ic(i)}<span>${l}</span>${k==='requests'&&nb?`<b class="nb">${nb}</b>`:''}${k==='home'&&na?`<b class="nb">${na}</b>`:''}</a>`).join('');
-  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v3.8${syncFoot()}`;
+  $('#sidefoot').innerHTML=`${S.clients.length} clientes · ${S.quotes.length} cotizaciones<br>Cotizador ${esc(S.settings.agencyName)} v${APP_V}${syncFoot()}`;
 }
 async function render(){
   const r=route();
@@ -829,7 +830,7 @@ function viewClients(){
 }
 function viewSettings(){
   const s=S.settings;
-  return`<div class="top"><h1 class="pt">Ajustes</h1></div><div data-scope="settings">
+  return`<div class="top"><h1 class="pt">Ajustes</h1><span class="muted" style="font-size:13px">Versión ${APP_V}</span></div><div data-scope="settings">
   <div class="two" style="margin-bottom:18px"><div class="card"><h3>Datos de contacto</h3><div class="grid">
     ${F({l:'Nombre',w:6},'agencyName',s.agencyName)}${F({l:'Lema',w:6},'tagline',s.tagline)}
     ${F({l:'Teléfono / WhatsApp',w:6},'phone',s.phone)}${F({l:'Email',w:6},'email',s.email)}
