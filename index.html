@@ -92,6 +92,7 @@ h1.pt{font-family:var(--serif);font-weight:600;font-size:34px;margin:0;color:var
 .rans{margin-top:12px}.rans summary,.rarch summary{cursor:pointer;color:var(--bur);font-weight:600;font-size:13.5px}
 .ra{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px;white-space:pre-wrap}.ra .rq{color:var(--muted);font-size:12px;margin-bottom:2px}
 .rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hfx{display:grid;grid-template-columns:170px 1fr;gap:16px;align-items:start}.hfi{margin-bottom:12px}@media (max-width:640px){.hfx{grid-template-columns:1fr}}
 @media (min-width:641px) and (max-width:1320px){.hdate{display:none}}
 .rbtns .rdel{color:#a0122e;margin-left:auto}.rbtns .rdel svg{stroke:#a0122e}
 .rarch{margin-top:18px}.rarch>summary{margin-bottom:12px}
@@ -450,7 +451,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.12';
+const APP_V='3.13';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -618,9 +619,9 @@ function imgField(path,val,small){
     <div class="imgbtns"><button class="btn sm" data-imgact="upload" data-path="${path}">Subir…</button><button class="btn sm" data-imgact="paste" data-path="${path}">Pegar</button>${val?`<button class="btn sm danger" data-imgact="remove" data-path="${path}">Quitar</button>`:''}</div>`;
 }
 function scopeObj(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5));if(sc.startsWith('offer:'))return offerOf(sc.slice(6))}
+  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5));if(sc.startsWith('offer:'))return offerOf(sc.slice(6));if(sc.startsWith('wait:'))return waitOf(sc.slice(5))}
 function afterScopeChange(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('offer:')){saveSettings();renderChrome();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
+  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('offer:')||sc.startsWith('wait:')){saveSettings();renderChrome();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
 async function setImage(el,path,blob){
   try{const obj=scopeObj(el);const data=await compressImage(blob,path==='logo'?1000:S.gallery.includes(obj)?1400:1800);setPath(obj,path,data);afterScopeChange(el);const ga=obj===S.cur&&galAutoAdd(path,data);if(S.cur&&obj===S.cur)await flush();render();toast(ga?'Imagen añadida y guardada en tu galería ✨':'Imagen añadida')}
   catch(e){toast('No se pudo leer la imagen')}
@@ -808,7 +809,7 @@ function tabIncl(q){
 }
 function tabPrice(q){
   const p='pricing.';
-  return optCard(q)+`<div class="two"><div class="card"><h3>Ajustes de precio</h3><div class="grid">
+  return optCard(q)+compCard(q)+`<div class="two"><div class="card"><h3>Ajustes de precio</h3><div class="grid">
     ${F({l:'Gastos de gestión',t:'select',w:6,o:[['amount','Importe fijo'],['percent','Porcentaje (%)']]},p+'feeType',q.pricing.feeType)}
     ${F({l:'Valor gastos de gestión',t:'number',w:6},p+'fee',q.pricing.fee)}
     ${F({l:'Descuento',t:'money',w:6},p+'discount',q.pricing.discount,q)}
@@ -824,7 +825,7 @@ function tabPrice(q){
 function viewClients(){
   const cs=S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name));
   return`<div class="top"><h1 class="pt">Clientes</h1><div class="sp"></div><button class="btn pri" data-act="newclient">${ic('plus')}Nuevo cliente</button></div>
-  ${cs.length?promoCard():''}${cs.length?ambassadorsCard():''}${cs.length?cs.map(c=>{const qs=S.quotes.filter(q=>q.clientId===c.id),n=qs.length,last=qs.filter(q=>q.status==='aceptada').map(q=>q.endDate||q.startDate).filter(Boolean).sort().pop();
+  ${cs.length?promoCard():''}${cs.length?ambassadorsCard():''}${waitCard()}${cs.length?cs.map(c=>{const qs=S.quotes.filter(q=>q.clientId===c.id),n=qs.length,last=qs.filter(q=>q.status==='aceptada').map(q=>q.endDate||q.startDate).filter(Boolean).sort().pop();
     const docs=(c.docs||[]).map((d,i)=>`<div class="drow ${d.exp&&d.exp<todayISO()?'late':''}">${F({l:'Viajero',w:4},`docs.${i}.name`,d.name)}${F({l:'Documento',t:'select',w:2,o:DOC_TYPES},`docs.${i}.type`,d.type||'DNI')}${F({l:'Número',w:3},`docs.${i}.num`,d.num)}${F({l:'Caduca el',t:'date',w:2},`docs.${i}.exp`,d.exp)}<div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="docdel" data-id="${c.id}" data-i="${i}" title="Eliminar">${ic('trash')}</button></div></div>`).join('');
     return`<div class="card item" data-scope="client:${c.id}"><div class="item-h"><div class="item-t"><span class="cn">${esc(c.name||'Sin nombre')}</span> <span class="muted" style="font-weight:400;font-size:12.5px">· ${n} cotización(es)${last?' · último viaje '+fD(last):''}</span></div>
     <button class="ib red" data-act="delclient" data-id="${c.id}" title="Eliminar">${ic('trash')}</button></div>
@@ -1155,6 +1156,7 @@ function onField(e){
   setPath(obj,el.dataset.b,v);
   if(obj===S.cur&&el.dataset.b==='dest'&&e.type==='change'){const d=DESTS[v];if(d&&v!=='otro'){if(!has(S.cur.destination)||Object.values(DESTS).some(x=>x.l===S.cur.destination))S.cur.destination=d.l;if(d.cur&&!S.cur._curSet)S.cur.currency=d.cur}touch();render();return}
   if(obj===S.cur&&el.dataset.b==='currency')S.cur._curSet=true;
+  if(obj===S.cur&&e.type==='change'){const hm=String(el.dataset.b).match(/^hotels\.(\d+)\.name$/);if(hm){afterScopeChange(el);hotelAutofill(+hm[1]);return}}
   afterScopeChange(el);
   if(S.cur&&obj===S.cur)updateLive();
   if(el.dataset.b==='name'&&el.closest('[data-scope^="client:"]')){const t=el.closest('.item').querySelector('.cn');if(t)t.textContent=v}
@@ -1279,6 +1281,17 @@ main.addEventListener('click',async e=>{
       if(a==='welcomedl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
         if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('guia',q)});q.welcomeSent=todayISO();touch();render()}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
       catch(err){t.remove();console.error(err);toast('No se pudo generar la guía')}break}
+    case'compdl':case'compshare':{const t=toastBusy('Generando la comparativa…');try{await flush();const p=await makeComp(q);t.remove();
+      if(a==='compdl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
+        if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name})}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
+      catch(err){t.remove();console.error(err);toast('No se pudo generar la comparativa')}break}
+    case'waitadd':{waitlist().unshift({id:uid(),clientId:'',name:'',phone:'',dest:'',what:'',remind:'',done:false});saveSettings();render();break}
+    case'waitdel':{if(!confirm('¿Quitar de la lista de espera?'))break;S.settings.waitlist=waitlist().filter(w=>w.id!==b.dataset.id);saveSettings();render();renderChrome();break}
+    case'waitdone':{const w=waitOf(b.dataset.id);if(w){w.done=todayISO();saveSettings();render();renderChrome();toast('Hecho ✨')}break}
+    case'waitofferdone':{const o=offerOf(b.dataset.o);if(o){o.done={...(o.done||{}),['w'+b.dataset.id]:todayISO()};saveSettings();render();renderChrome()}break}
+    case'monpdf':{const t=toastBusy('Generando el resumen…');try{const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(monthDoc(monM)).getBlob(res)}catch(err){rej(err)}});t.remove();await saveOrShare(blob,`Resumen de ${monthName(monM)}.pdf`,'application/pdf')}catch(err){t.remove();console.error(err);toast('No se pudo generar el resumen')}break}
+    case'monseen':{S.settings.monthSeen=b.dataset.m;saveSettings();if(b.tagName==='A')monM=b.dataset.m;renderChrome();if(b.tagName!=='A')render();break}
+    case'webops':{webOpsPush(true);break}
     case'refthanks':{const c=S.clients.find(x=>x.id===b.dataset.id);if(c){c.refThanked=todayISO();saveClient(c);setTimeout(()=>{render();renderChrome()},b.tagName==='A'?400:0)}break}
     case'offeradd':{offers().unshift({id:uid(),name:'',dest:'',from:'',to:'',bookBy:'',notes:'',done:{}});saveSettings();render();setTimeout(()=>$('[data-scope^="offer:"] input')?.focus(),30);break}
     case'offerdel':{if(!confirm('¿Eliminar esta oferta?'))break;S.settings.offers=offers().filter(o=>o.id!==b.dataset.o);saveSettings();render();renderChrome();break}
@@ -1721,7 +1734,7 @@ function viewRequests(){
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 6)
+function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 7)
    - Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
      y se las entrega a la app solo si la clave coincide. Escribe la columna "Estado"
      de esas hojas cuando cambias el estado desde la app.
@@ -1731,6 +1744,8 @@ function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con
    - Guías gratis de la web: guarda a cada persona que pide una guía en la hoja
      "Magic by Soraya | Presupuesto · Guías gratis" (la verás en Solicitudes) y le envía
      la guía por email desde tu Gmail. También te avisa a ti con un email.
+   - Opiniones de la web: guarda las opiniones que marcas en la app para publicar
+     y se las da a tu web (solo esas: texto, nombre o inicial, destino y estrellas).
    - Formularios de presupuesto de la web: guarda cada solicitud en la hoja
      "Magic by Soraya | Presupuesto web · (destino)", envía al cliente un email de
      confirmación y te avisa a ti.
@@ -1741,6 +1756,7 @@ const CARPETA = 'Magic Cotizador (copias)';
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  if (p.accion === 'opiniones-web') return salida({ ok: true, opiniones: JSON.parse(propiedades().getProperty('opinionesWeb') || '[]') });
   if (!CLAVE || p.k !== CLAVE) return salida({ ok: false, error: 'clave' });
   if (p.accion === 'estado') return marcarEstado(p);
   if (p.accion === 'info') return salida(infoNube());
@@ -1766,13 +1782,13 @@ function doGet(e) {
         estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, version: 6, hojas: hojas, opiniones: leerOpiniones() });
+  return salida({ ok: true, version: 7, hojas: hojas, opiniones: leerOpiniones() });
 }
 /* ---- Copia de los datos de la app en Google Drive ---- */
 function carpeta() { const it = DriveApp.getFoldersByName(CARPETA); return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA); }
 function propiedades() { return PropertiesService.getScriptProperties(); }
 function infoNube() { const pr = propiedades();
-  return { ok: true, version: 6, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
+  return { ok: true, version: 7, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
 function datosNube() { const it = carpeta().getFilesByName('datos-actuales.json');
   if (!it.hasNext()) return salida({ ok: false, error: 'vacio' });
   return ContentService.createTextOutput(it.next().getBlob().getDataAsString()).setMimeType(ContentService.MimeType.JSON); }
@@ -1784,6 +1800,7 @@ function doPost(e) {
   if (b && b.tipo === 'guia') return guiaPedida(b);
   if (b && b.tipo === 'presupuesto') return presupuestoWeb(b);
   if (!CLAVE || b.k !== CLAVE) return salida({ ok: false, error: 'clave' });
+  if (b.accion === 'opiniones-web') return publicarOpiniones(b);
   const pr = propiedades(), lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     const actual = Number(pr.getProperty('ts') || 0);
@@ -1994,6 +2011,14 @@ function texto(c) {
   if (c instanceof Date) return Utilities.formatDate(c, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
   return String(c);
 }
+function publicarOpiniones(b) {
+  const corta = function (v, n) { return String(v == null ? '' : v).replace(/\\s+/g, ' ').trim().slice(0, n); };
+  const lista = (Array.isArray(b.lista) ? b.lista : []).slice(0, 12).map(function (o) {
+    return { t: corta(o.t, 700), n: corta(o.n, 40), d: corta(o.d, 60), r: Math.max(0, Math.min(5, Number(o.r) || 0)) };
+  }).filter(function (o) { return o.t; });
+  propiedades().setProperty('opinionesWeb', JSON.stringify(lista));
+  return salida({ ok: true, publicadas: lista.length });
+}
 function salida(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -2005,7 +2030,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=6?'✓ Código de Google al día (versión 6)':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis y los formularios de presupuesto de tu web'}</span>`:''}</div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=7?'✓ Código de Google al día (versión 7)':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto y las opiniones de tu web'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
@@ -2026,6 +2051,7 @@ const MSG_DEF={
   guia:{l:'Guía de bienvenida',t:'¡Hola {nombre}! ✨ Te envío vuestra guía de bienvenida para el viaje a {destino}: las fechas clave, qué llevar en la maleta y mis mejores consejos. ¡Ya queda menos! Un abrazo, {firma}'},
   oferta:{l:'Oferta para una reserva',t:'¡Hola {nombre}! ✨ Ha salido una promoción para {destino} ({oferta}) y estoy comprobando si se puede aplicar a vuestra reserva. En cuanto lo sepa, te digo. Un abrazo, {firma}'},
   gracias:{l:'Gracias por recomendarme',t:'¡Hola {nombre}! 💛 Quería darte las gracias de corazón por recomendarme a {recomendado}. Ya estoy preparando su viaje con muchísimo cariño. ¡Gracias por confiar en mí! Un abrazo, {firma}'},
+  espera:{l:'Lista de espera',t:'¡Hola {nombre}! ✨ Me pediste que te avisara sobre {espera} para {destino} y ya tengo novedades. ¿Te preparo una propuesta sin compromiso? Un abrazo, {firma}'},
   cumple:{l:'Felicitación de cumpleaños',t:'¡Feliz cumpleaños, {cumpleanero}! 🎂✨ Te deseo un día lleno de magia. Un abrazo muy fuerte, {firma} · {agencia}'},
 };
 const msgText=k=>(S.settings.msgs&&has(S.settings.msgs[k]))?S.settings.msgs[k]:MSG_DEF[k].t;
@@ -2107,7 +2133,7 @@ function fillMsg(key,q,extra={}){const cl=q?clientOf(q):extra.client,s=S.setting
   const V={nombre:(cl?.name||'').split(' ')[0]||'',cliente:cl?.name||'',viaje:q?.title||'',destino:q?(q.destination||DESTS[q.dest]?.l||''):(extra.destino||''),
     fechas:q?.startDate?rangeText(q.startDate,q.endDate).toLowerCase():'',total:q?totalText(q):'',pendiente:q?money(ps.pending,q.currency):'',
     dias:q?.startDate?String(Math.max(0,daysBetween(todayISO(),q.startDate))):'',referencia:q?.ref||'',agencia:s.agencyName||'',firma:s.ownerName||s.agencyName||'',
-    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||''};
+    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||'',espera:extra.espera||''};
   return msgText(key).replace(/\{(\w+)\}/g,(m,k)=>V[k]!=null?V[k]:m).replace(/\s+([,.!])/g,'$1').trim()}
 function msgButtons(key,q,extra={}){const cl=q?clientOf(q):extra.client;const txt=fillMsg(key,q,extra);
   const subj=key==='cumple'?'¡Feliz cumpleaños!':key==='gracias'?'¡Gracias por recomendarme!':(q?.title||S.settings.agencyName);
@@ -2153,7 +2179,7 @@ function tabBook(q){
      <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 12px">PDF para entregar al cliente antes de salir: vuelos, hotel, entradas, restaurantes e itinerario, con los localizadores y tu contacto. Sin precios ni condiciones.</p>
      <button class="btn" data-act="traveldl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="travelshare">${ic('share')}Compartir documentación</button></div>
   </div>
-  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
+  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias','espera'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
      <div class="hint">Puedes cambiar los textos en Ajustes → Plantillas de mensajes.</div></div>`}
 LIVE.paybox=()=>{const q=S.cur,p=payState(q),cur=q.currency;
   return`<div class="pstat"><div><span>Total del viaje</span><b>${money(p.total,cur)}</b></div><div><span>Pagado</span><b class="g">${money(p.paid,cur)}</b></div><div><span>Pendiente</span><b class="${p.pending>0?'r':'g'}">${money(p.pending,cur)}</b></div></div>
@@ -2176,7 +2202,7 @@ function avisos(){const t=todayISO(),L=[];
   for(const q of S.quotes){if(q.status!=='aceptada'||!q.startDate||q.startDate<=t)continue;const nx=cancelNext(q);if(nx&&nx.from<=addDays(t,10))L.push({k:'cancel',q,x:nx,now:cancelNow(q),due:nx.from})}
   for(const x of pendingComs())if(x.due&&x.due<=addDays(t,7))L.push({k:'com',q:x.q,l:x.l,due:x.due});
   if(backupDue())L.push({k:'backup',due:t});
-  L.push(...socAvisos());L.push(...opAvisos());L.push(...referAvisos());L.push(...offerAvisos());
+  L.push(...socAvisos());L.push(...opAvisos());L.push(...referAvisos());L.push(...offerAvisos());L.push(...waitAvisos());L.push(...monthAvisos());
   for(const it of REQ.items||[]){const d=String(it.ts||'').slice(0,10);if(reqSt(it)!=='nueva'||REQ.state[it.id]?.replied||!/^\d{4}-\d\d-\d\d$/.test(d))continue;if(d<=addDays(t,-1)&&d>=addDays(t,-30))L.push({k:'req',it,due:addDays(d,1)})}
   for(const q of S.quotes){const f=q.flags||{};
     if(['borrador','enviada'].includes(q.status)&&(q.sentAt||q.status==='enviada')){
@@ -2199,6 +2225,8 @@ function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='soc')return socAvisoRow(a,cls);
   if(a.k==='refer')return referRow(a,cls);
   if(a.k==='offer')return offerRow(a,cls);
+  if(a.k==='wait'||a.k==='waitoffer')return waitRow(a,cls);
+  if(a.k==='month')return monthRow(a);
   if(a.k==='backup'){const lb=S.settings.lastBackup;return`<div class="av ${cls}"><div class="avi">💾</div><div class="avt"><b>Haz una copia de seguridad</b><span>${lb?'Última copia: '+fD(lb):'Aún no has hecho ninguna copia'}. Tus datos solo están en este dispositivo: guárdala en iCloud Drive.</span></div><div class="avw">Esta semana</div><div class="avb"><button class="btn sm pri" data-act="export">${ic('save')}Guardar copia</button></div></div>`}
   if(a.k==='com'){const q=a.q,l=a.l;return`<div class="av ${cls}"><div class="avi">💰</div><div class="avt"><b>Comisión por cobrar: ${shareOf(q)!=null?money(lineMine(q,l),q.currency)+' (tu parte)':money(num(l.amount),q.currency)+' (de la agencia)'}</b><span>${esc(lineName(l))} · ${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a>${q.endDate||q.startDate?' · viaje del '+fD(q.startDate||q.endDate):''}. Comprueba si ${esc(hostAg())} te ha pagado tu parte.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><button class="btn sm pri" data-act="comdone" data-q="${q.id}" data-l="${l.id}">${ic('check')}Cobrada</button></div></div>`}
   if(a.k==='cancel'){const q=a.q;return`<div class="av ${cls}"><div class="avi">⚠️</div><div class="avt"><b>Suben los gastos de cancelación: ${money(a.now,q.currency)} → ${money(num(a.x.amount),q.currency)}</b><span>${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · desde el ${fDlong(a.due,{day:'numeric',month:'long'})}. Confirma con el cliente antes de esa fecha.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><a class="btn sm" href="#/q/${q.id}/book">Ver reserva</a></div></div>`}
@@ -2305,7 +2333,7 @@ function viewAgency(){const s=S.settings,t=todayISO(),acc=S.quotes.filter(q=>q.s
   const noCom=acc.filter(q=>!comLines(q).length&&(q.endDate||q.startDate||'')>=addDays(t,-365));
   const R=reportRows(),tot=k=>sumCur(R.map(r=>[r[k]||0,r.cur]));
   const years=[...new Set([new Date().getFullYear(),...acc.map(q=>+(q.endDate||q.startDate||'').slice(0,4)).filter(Boolean)])].sort((a,b)=>b-a);
-  return`<div class="top"><h1 class="pt">${esc(s.hostAgency||'Agencia')}</h1><div class="sp"></div></div>
+  return`<div class="top"><h1 class="pt">${esc(s.hostAgency||'Agencia')}</h1><div class="sp"></div></div>${monthCard()}
   <div class="kpis">
     <div class="kpi"><span>Tu parte por cobrar</span><b>${fmtCur(pend)}</b><i>${comP.length?`${comP.length} comisi${comP.length>1?'ones':'ón'}${late.length?` · ${late.length} con la fecha pasada`:''}`:'Nada pendiente'}</i></div>
     <div class="kpi"><span>Cobrado en ${y}</span><b>${fmtCur(gotS)}</b><i>${got.length} comisi${got.length===1?'ón':'ones'}</i></div>
@@ -2371,7 +2399,7 @@ function backupDue(){const s=S.settings;if(SYNC.on&&SYNC.lastOk&&!SYNC.lastErr&&
 /* ================= v3.0: galería de imágenes, varias opciones, plantillas, buscador, calendario y promociones ================= */
 
 /* ---------- Galería de imágenes ---------- */
-const GAL_KINDS={hotel:'Hoteles',rest:'Restaurantes',exp:'Experiencias y paquetes',cover:'Portadas por destino'};
+const GAL_KINDS={hotel:'Fichas de hoteles',rest:'Restaurantes',exp:'Experiencias y paquetes',cover:'Portadas por destino'};
 const SEC_KIND={hotels:'hotel',dining:'rest',activities:'exp',packages:'exp'};
 S.gallery=[];S.templates=[];
 async function galLoad(){const r=await DB.get('meta','gallery');S.gallery=r?.value?.items||[];const t=await DB.get('meta','templates');S.templates=t?.value?.items||[]}
@@ -2402,9 +2430,10 @@ function viewGallery(){
   const destOpts=[...new Set([...Object.values(DESTS).map(d=>d.l),...S.gallery.filter(g=>g.kind==='cover').map(g=>g.name)])].filter(Boolean);
   return`<div class="top"><h1 class="pt">Galería de imágenes</h1><div class="sp"></div><a class="btn" href="#/settings">${ic('back')}Ajustes</a></div>
   <p class="muted" style="margin:-6px 0 18px;line-height:1.55">Pon aquí una foto de cada hotel, restaurante o experiencia. Cuando aparezca en una cotización, la app usará esta foto sola (en el PDF y en la ficha). Si en un viaje concreto quieres otra, súbela en esa cotización. Las portadas por destino se usan cuando la cotización no tiene foto de portada propia.</p>
+  <p class="muted" style="margin:-8px 0 18px;line-height:1.55"><b>Fichas de hoteles:</b> completa los datos de cada hotel (ventajas, zona, a favor y en contra…). Al escribir ese hotel en una cotización, la app rellena sola los datos que falten, y la comparativa de opciones usa los «a favor» y «a tener en cuenta».</p>
   ${Object.entries(GAL_KINDS).map(([k,l])=>{const L=S.gallery.filter(g=>g.kind===k).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const miss=galUsedNames(k);
     return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${l} <span class="muted" style="font-size:13px;font-family:Montserrat,sans-serif;font-weight:400">· ${L.length}</span><span style="flex:1"></span><button class="btn sm pri" data-act="galadd" data-kind="${k}">${ic('plus')}Añadir</button></h3>
-    ${L.length?`<div class="galgrid">${L.map(g=>`<div class="gcard" data-scope="gal:${g.id}">${imgField('img',g.img,true)}
+    ${L.length&&k==='hotel'?L.map(hotelFichaCard).join(''):L.length?`<div class="galgrid">${L.map(g=>`<div class="gcard" data-scope="gal:${g.id}">${imgField('img',g.img,true)}
       <div class="gname">${k==='cover'?`<select data-b="name" class="in">${destOpts.map(d=>`<option ${d===g.name?'selected':''}>${esc(d)}</option>`).join('')}</select>`:`<input class="in" data-b="name" value="${esc(g.name)}" placeholder="Nombre tal como aparece en las cotizaciones">`}
       <button class="ib red" data-act="galdel" data-id="${g.id}" title="Eliminar">${ic('trash')}</button></div></div>`).join('')}</div>`:`<div class="hint" style="margin:0 0 6px">Todavía no hay ${l.toLowerCase()} en la galería.</div>`}
     ${miss.length?`<div class="gmiss"><b>Sin foto todavía</b> (salen en tus cotizaciones): ${miss.slice(0,24).map(n=>`<button class="chip" data-act="galup" data-kind="${k}" data-name="${esc(n)}">${ic('upload')}${esc(n)}</button>`).join('')}</div>`:''}</div>`}).join('')}`}
@@ -2847,12 +2876,12 @@ function socMensajes(){const t=todayISO();const back=S.quotes.filter(q=>q.status
    <div data-scope="soc">${S.social.dms.map((d,i)=>`<div class="sdm"><div class="grid">${F({l:'Nombre',w:12},`dms.${i}.name`,d.name)}${F({l:'Mensaje',t:'textarea',rows:3,w:12},`dms.${i}.text`,d.text)}</div>
      <div style="display:flex;gap:6px"><button class="btn sm pri" data-act="socdm" data-i="${i}">${ic('copy')}Copiar</button><button class="ib red" data-act="socdmdel" data-i="${i}">${ic('trash')}</button></div></div>`).join('')}</div>
    <button class="btn" data-act="socdmadd">${ic('plus')}Añadir respuesta</button></div>
-  <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Testimonios de tus clientes<span style="flex:1"></span><button class="btn sm pri" data-act="soctestiadd">${ic('plus')}Guardar un testimonio</button></h3>
+  <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Testimonios de tus clientes<span style="flex:1"></span>${webOpsBtn()}<button class="btn sm pri" data-act="soctestiadd">${ic('plus')}Guardar un testimonio</button></h3>
    ${back.length?`<div class="hint" style="margin-top:0"><b>Han vuelto hace poco:</b> pídeles su opinión.</div>${back.map(q=>`<div class="sidea"><span class="se">✈️</span><div><b>${esc(clientName(q))}</b><span>${esc(q.title)} · volvió el ${fD(q.endDate)}</span></div>${opButton(q,'Pedir su opinión')}<button class="btn sm" data-act="soctestiadd" data-q="${q.id}">${ic('plus')}Guardar su opinión</button></div>`).join('')}`:''}
    <div class="hint" style="margin-top:${back.length?'10px':'0'}">⭐ ${S.settings.opinionUrl?`Tu encuesta de opinión está lista. Cuando un cliente la rellena, su opinión aparece aquí sola (al abrir la app o al pulsar «Actualizar» en Solicitudes). <a href="${esc(S.settings.opinionEdit||S.settings.opinionUrl)}" target="_blank" rel="noopener">Ver el formulario</a>`:`Prepara tu encuesta de opinión: la app crea el formulario en tu Google y las respuestas llegan aquí solas. ${opButton({})}`}</div>
    <div data-scope="soc">${(S.social.testis||[]).map((x,i)=>`<div class="sdm">${x.fromForm?`<div class="opv">${x.rating?`<b>${'★'.repeat(x.rating)}${'☆'.repeat(5-x.rating)}</b> el viaje`:''}${x.ratingHelp?` · <b>${'★'.repeat(x.ratingHelp)}${'☆'.repeat(5-x.ratingHelp)}</b> tu ayuda`:''} · Desde la encuesta${x.name?' · '+esc(x.name):''}${x.initial?' · Publicar solo con la inicial':''}${x.improve?`<div class="muted" style="margin-top:4px">Mejoraría (solo para ti): ${esc(x.improve)}</div>`:''}</div>`:''}<div class="grid">
      <label class="fld" style="grid-column:span 6"><span>Cliente</span><select data-b="testis.${i}.clientId"><option value="">—</option>${S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}" ${c.id===x.clientId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
-     ${F({l:'Fecha',t:'date',w:3},`testis.${i}.date`,x.date)}${F({l:'Me da permiso para publicarlo',t:'check',w:3},`testis.${i}.ok`,x.ok)}
+     ${F({l:'Fecha',t:'date',w:3},`testis.${i}.date`,x.date)}${F({l:'Me da permiso para publicarlo',t:'check',w:3},`testis.${i}.ok`,x.ok)}${x.ok?F({l:'Mostrar en mi web',t:'check',w:3},`testis.${i}.web`,x.web):''}
      ${F({l:'Lo que dijo',t:'textarea',rows:3,w:12,ph:'Copia aquí su mensaje o su reseña'},`testis.${i}.text`,x.text)}</div>
      <div style="display:flex;gap:6px;flex-wrap:wrap">${x.ok?`<button class="btn sm pri" data-act="socplace" data-t="Opinión de ${esc((S.clients.find(c=>c.id===x.clientId)?.name||'una familia').split(' ')[0])}" data-cat="vende" data-testi="${x.id}">${ic('plus')}Crear publicación</button>`:'<span class="muted" style="font-size:12.5px">Marca el permiso para poder publicarlo.</span>'}${x.used?'<span class="muted" style="font-size:12.5px">· Ya usado en una publicación</span>':''}<span style="flex:1"></span><button class="ib red" data-act="soctestidel" data-i="${i}">${ic('trash')}</button></div></div>`).join('')||'<div class="hint">Aún no has guardado testimonios. Son tu mejor contenido para «Vender sin vender».</div>'}</div></div>
   <div class="card"><h3>Clientes que te han conocido por Instagram</h3>${insta.length?insta.map(c=>`<a class="sprow" href="#/clients/${c.id}"><span class="se">👤</span><span class="spt">${esc(c.name)}</span><span class="muted">${S.quotes.filter(q=>q.clientId===c.id).length} cotización(es)</span></a>`).join(''):'<div class="hint" style="margin:0">En la ficha de cada cliente, en «Cómo te conoció», elige Instagram. Así la app calcula lo que te aporta Instagram en «Tus números».</div>'}</div>`}
@@ -3489,6 +3518,148 @@ function offersCard(){const t=todayISO(),L=offers().filter(o=>!o.archived),dO=[[
     <div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="offerdel" data-o="${o.id}" title="Eliminar">${ic('trash')}</button></div>
     ${F({l:'Reservar antes del',t:'date',w:3},'bookBy',o.bookBy)}${F({l:'Notas (condiciones, código…)',w:9},'notes',o.notes)}</div>
     <div class="hint" style="margin:4px 0 0">${!offerActive(o,t)?'Oferta caducada.':M.length?`Puede interesar a ${M.length} reserva${M.length>1?'s':''}: ${M.map(q=>`<a href="#/q/${q.id}/book" style="color:var(--bur)">${esc(clientName(q)||q.ref)}</a>${(o.done||{})[q.id]?' ✓':''}`).join(', ')}${pend.length?'':' · todas revisadas'}`:'Ninguna reserva encaja por ahora.'}</div></div>`}).join('')||'<div class="hint">Aún no has añadido ofertas.</div>'}</div>`}
+
+/* ================= Opiniones en la web ================= */
+function webOpName(x){const c=S.clients.find(c=>c.id===x.clientId),full=String(x.name||c?.name||'').trim();if(!full)return'Una familia viajera';
+  const w=full.split(/\s+/);return x.initial?w[0][0].toUpperCase()+'.':w[0]+(w[1]?' '+w[1][0].toUpperCase()+'.':'')}
+function webOpDest(x){if(x.dest)return x.dest;const q=S.quotes.filter(q=>q.clientId===x.clientId&&q.status==='aceptada').sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''))[0];
+  return q?(DESTS[q.dest]&&q.dest!=='otro'?DESTS[q.dest].l.split(' · ')[0]:q.destination||''):''}
+const webOps=()=>(S.social.testis||[]).filter(x=>x.ok&&x.web&&has(x.text));
+function webOpsList(){return webOps().slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,12).map(x=>({t:x.text.trim(),n:webOpName(x),d:webOpDest(x),r:num(x.rating)||0}))}
+function webOpsBtn(){const n=webOps().length;return`<span class="muted" style="font-size:12.5px">${n?`${n} en tu web`:'Ninguna en tu web'}${S.settings.webOpsAt?' · actualizada el '+fD(S.settings.webOpsAt):''}</span><button class="btn sm" data-act="webops">${ic('refresh')}Actualizar la web</button>`}
+let webOpsT=null;
+async function webOpsPush(manual){const s=S.settings;if(!s.formsUrl||!s.formsKey){if(manual)toast('Primero conecta tu Google en Ajustes › Solicitudes');return}
+  if(REQ.scriptV&&REQ.scriptV<7){toast('Para publicar opiniones en tu web, actualiza el código de Google a la versión 7 (Ajustes › Solicitudes)',6000);return}
+  try{const r=await fetch(s.formsUrl.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:s.formsKey.trim(),accion:'opiniones-web',lista:webOpsList()})});const d=await r.json();
+    if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide':d.error||'error');
+    if(d.publicadas==null){toast('Tu código de Google es antiguo: cópialo de nuevo (versión 7) para publicar opiniones en tu web',6000);return}
+    s.webOpsAt=todayISO();saveSettings();toast(d.publicadas?`Listo: ${d.publicadas} opinión${d.publicadas>1?'es':''} en tu web ✨`:'Tu web ya no muestra opiniones');render()}
+  catch(e){toast('No se pudo actualizar la web: '+(e.message||e))}}
+document.addEventListener('change',e=>{if(/^testis\.\d+\.(web|ok)$/.test(e.target.dataset?.b||'')){clearTimeout(webOpsT);webOpsT=setTimeout(()=>{render();webOpsPush()},300)}});
+
+/* ================= Fichas de hoteles ================= */
+const HCATS=[['',''],['Value','Value'],['Moderate','Moderate'],['Deluxe','Deluxe'],['Deluxe Villa','Deluxe Villa'],['3 estrellas','3 estrellas'],['4 estrellas','4 estrellas'],['5 estrellas','5 estrellas']];
+function hotelFind(name){const n=galNorm(name);if(!n)return null;const L=S.gallery.filter(g=>g.kind==='hotel'&&has(g.name));
+  return L.find(g=>galNorm(g.name)===n)||L.filter(g=>{const gn=galNorm(g.name);return gn.length>=5&&(n.includes(gn)||(n.length>=5&&gn.includes(n)))}).sort((a,b)=>galNorm(b.name).length-galNorm(a.name).length)[0]||null}
+function hotelFichaCard(g){const dO=[['','—'],...Object.entries(DESTS).filter(([k])=>k!=='otro').map(([k,v])=>[k,v.l])];
+  return`<div class="prow hfi" data-scope="gal:${g.id}"><div class="hfx"><div>${imgField('img',g.img,true)}</div><div class="grid">
+    ${F({l:'Nombre del hotel (tal como lo escribes en las cotizaciones)',w:8},'name',g.name)}${F({l:'Destino',t:'select',w:4,o:dO},'dest',g.dest||'')}
+    ${F({l:'Categoría',t:'select',w:4,o:HCATS},'category',g.category||'')}${F({l:'Zona',w:4,ph:'Ej.: a 5 min a pie de los parques'},'city',g.city)}${F({l:'Ideal para',w:4,ph:'Ej.: familias con niños pequeños'},'ideal',g.ideal)}
+    ${F({l:'Ventajas incluidas',w:12,ph:'Ej.: Horas Mágicas Extra, transporte a los parques…'},'perks',g.perks)}
+    ${F({l:'A favor (uno por línea)',t:'textarea',rows:3,w:6},'pros',g.pros)}${F({l:'A tener en cuenta (uno por línea)',t:'textarea',rows:3,w:6},'cons',g.cons)}
+    ${F({l:'Descripción para las cotizaciones',t:'textarea',rows:3,w:12},'description',g.description)}</div></div>
+    <div style="text-align:right"><button class="btn sm danger" data-act="galdel" data-id="${g.id}">${ic('trash')}Eliminar ficha</button></div></div>`}
+function hotelAutofill(i){const it=S.cur?.hotels?.[i];if(!it)return;const g=hotelFind(it.name);if(!g)return;let n=0;
+  for(const k of['category','city','perks','description'])if(!has(it[k])&&has(g[k])){it[k]=g[k];n++}
+  if(n){touch();render();toast('He rellenado los datos con tu ficha de «'+g.name+'» ✨')}}
+
+/* ================= Comparativa de opciones ================= */
+function optHotel(q,k){return(q.hotels||[]).find(x=>x.opt===k&&has(x.name))||(q.packages||[]).find(x=>x.opt===k&&has(x.name))||(q.hotels||[]).find(x=>!x.opt&&has(x.name))||null}
+function compCard(q){const os=usedOpts(q);if(!q.useOptions||os.length<2)return'';
+  return`<div class="card" style="margin-bottom:18px"><h3>Comparativa para el cliente</h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Una página con las opciones lado a lado: hotel, régimen, ventajas, a favor y en contra (de tus fichas de hoteles) y el precio. Ayuda a que el cliente se decida.</p>
+  <div class="grid">${F({l:'Tu recomendación',t:'select',w:4,o:[['','Sin recomendación'],...os.map(k=>[k,optLabel(q,k)])]},'recOpt',q.recOpt||'')}${F({l:'Por qué la recomiendas',w:8,ph:'Ej.: por la cercanía a los parques con niños pequeños'},'recWhy',q.recWhy)}</div>
+  <div style="margin-top:10px"><button class="btn" data-act="compdl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="compshare">${ic('share')}Compartir comparativa</button></div></div>`}
+function compDoc(q){const s=S.settings,cl=clientOf(q),os=usedOpts(q),cur=q.currency,logo=s.logo||ASSETS.logoH;
+  const col=os.map(k=>{const h=optHotel(q,k),g=h?hotelFind(h.name):null,c=calc(q,k),extra=PRICED.filter(x=>x!=='hotels').flatMap(sec=>(q[sec]||[]).filter(it=>it.opt===k&&has(it.name)&&it!==h).map(it=>it.name));
+    return{k,label:optLabel(q,k),hotel:h?.name||'',cat:h?.category||g?.category||'',zona:h?.city||g?.city||'',reg:h?.regime||'',noches:h&&daysBetween(h.checkIn,h.checkOut)>0?String(daysBetween(h.checkIn,h.checkOut)):'',
+      perks:h?.perks||g?.perks||'',ideal:g?.ideal||'',pros:lines(g?.pros),cons:lines(g?.cons),extra,total:c.total,pp:c.perPerson}});
+  const rows=[['Hotel','hotel'],['Categoría','cat'],['Zona','zona'],['Régimen','reg'],['Noches','noches'],['Ventajas incluidas','perks'],['Ideal para','ideal'],['A favor','pros'],['A tener en cuenta','cons'],['También incluye','extra']]
+    .filter(([,f])=>col.some(c=>Array.isArray(c[f])?c[f].length:has(c[f]))).filter(([,f])=>f!=='hotel'||!col.every(c=>!c.hotel||c.label.includes(c.hotel)));
+  const rec=q.recOpt&&os.includes(q.recOpt)?q.recOpt:'';
+  const cell=(c,f)=>{const v=c[f],fill=c.k===rec?'#FBF4E8':null;
+    if(Array.isArray(v))return{stack:v.length?v.map(t=>({columns:[f==='cons'?{text:'·',width:8,color:PC.gold,bold:true}:tick(true),{text:t,fontSize:8.4,width:'*'}],margin:[0,0,0,2]})):[{text:'—',color:PC.muted}],fillColor:fill};
+    return{text:has(v)?String(v):'—',fontSize:f==='hotel'?10:8.6,bold:f==='hotel',font:f==='hotel'?'Serif':undefined,color:f==='hotel'?PC.bur:has(v)?PC.ink:PC.muted,fillColor:fill}};
+  const lab=t=>({text:t.toUpperCase(),font:'Caps',fontSize:6.8,color:PC.gold,characterSpacing:1});
+  const head=[{text:''},...col.map(c=>({stack:[c.k===rec?{text:'MI RECOMENDACIÓN',font:'Caps',fontSize:6.5,color:'#FFFFFF',characterSpacing:1.2,margin:[0,0,0,3]}:{text:'OPCIÓN '+c.k,font:'Caps',fontSize:6.5,color:PC.goldL,characterSpacing:1.2,margin:[0,0,0,3]},{text:c.label.replace(/^Opción [A-C] · /,''),font:'Serif',bold:true,fontSize:12,color:'#FFFFFF'}],fillColor:c.k===rec?PC.gold:PC.bur}))];
+  const price=[lab('Precio'),...col.map(c=>({stack:[{text:money(c.total,cur),font:'Serif',bold:true,fontSize:16,color:PC.bur},{text:money(c.pp,cur)+' por persona',fontSize:7.8,color:PC.muted}],fillColor:c.k===rec?'#FBF4E8':null}))];
+  const body=[head,...rows.map(([l,f])=>[lab(l),...col.map(c=>cell(c,f))]),price];
+  const content=[{image:logo,fit:[190,60],alignment:'center',margin:[0,0,0,14]},
+    {text:'COMPARATIVA DE OPCIONES',font:'Caps',fontSize:8.5,characterSpacing:2.2,color:PC.gold,alignment:'center'},
+    {text:q.title||'Vuestro viaje',font:'Serif',bold:true,fontSize:24,color:PC.bur,alignment:'center',margin:[0,6,0,4]},
+    {text:[cl?'Para '+cl.name:'',q.startDate?rangeText(q.startDate,q.endDate):'',travellers(q)].filter(has).join('  ·  '),fontSize:9,color:'#5E5650',alignment:'center',margin:[0,0,0,16]},
+    {table:{headerRows:1,widths:[86,...col.map(()=>'*')],body},layout:{hLineWidth:(i,n)=>i===0||i===n.table.body.length?0:.5,vLineWidth:()=>0,hLineColor:()=>PC.line,paddingLeft:()=>8,paddingRight:()=>8,paddingTop:()=>7,paddingBottom:()=>7}}];
+  if(rec)content.push(card([{text:'Mi recomendación: '+optLabel(q,rec),font:'Serif',bold:true,fontSize:14,color:PC.bur},has(q.recWhy)?{text:q.recWhy,fontSize:9.2,margin:[0,3,0,0]}:null].filter(Boolean),{fill:PC.soft}));
+  content.push({text:[`Precios para ${travellers(q)||'los viajeros indicados'}, sujetos a disponibilidad`,q.validUntil?` hasta el ${fDlong(q.validUntil,{day:'numeric',month:'long',year:'numeric'})}`:'','. El detalle completo de cada opción está en la propuesta.'].join(''),fontSize:7.8,color:PC.muted,italics:true,margin:[0,rec?2:12,0,0]});
+  content.push({text:[s.phone,s.email,s.instagram].filter(has).join('   ·   '),fontSize:8,color:PC.muted,alignment:'center',margin:[0,18,0,0]});
+  return{pageSize:'A4',pageMargins:[MX,40,MX,40],info:{title:'Comparativa · '+(q.title||''),author:s.agencyName},defaultStyle:{font:'Sans',fontSize:9,lineHeight:1.25,color:PC.ink},
+    background:()=>[{canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:'#FFFDFA'}]}],content}}
+async function makeComp(q){const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(compDoc(q)).getBlob(res)}catch(e){rej(e)}});
+  const name=`Comparativa - ${q.title||q.ref}${clientName(q)?' - '+clientName(q):''}`.replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf';return{blob,name,url:URL.createObjectURL(blob)}}
+
+/* ================= Lista de espera ================= */
+const waitlist=()=>S.settings.waitlist||(S.settings.waitlist=[]);
+const waitOf=id=>waitlist().find(w=>w.id===id);
+const wClient=w=>w.clientId?S.clients.find(c=>c.id===w.clientId):null;
+const wName=w=>wClient(w)?.name||w.name||'Sin nombre';
+const wPhone=w=>w.phone||wClient(w)?.phone||'';
+const wDest=w=>w.dest&&DESTS[w.dest]?DESTS[w.dest].l.split(' · ')[0]:'';
+function waitMsg(w){return fillMsg('espera',null,{client:{name:wName(w),phone:wPhone(w)},destino:wDest(w)||'vuestro viaje',espera:w.what||'las novedades'})}
+function waitCard(){const L=waitlist().filter(w=>!w.done),dO=[['','Cualquier destino'],...Object.entries(DESTS).filter(([k])=>k!=='otro').map(([k,v])=>[k,v.l])];
+  const cO=[['','— Cliente —'],...S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name])];
+  return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Lista de espera <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· quien quiere que le avises</span><span style="flex:1"></span><button class="btn sm pri" data-act="waitadd">${ic('plus')}Añadir</button></h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Para quien te dice «avísame cuando salgan los precios de diciembre» o «cuando haya oferta para Florida». La app te avisa el día que pongas y cuando añadas una oferta de ese destino.</p>
+  ${L.map(w=>`<div class="prow" data-scope="wait:${w.id}"><div class="grid">
+    ${F({l:'Cliente',t:'select',w:4,o:cO},'clientId',w.clientId||'')}${w.clientId?'':F({l:'O nombre (si aún no es cliente)',w:4},'name',w.name)+F({l:'Teléfono',t:'tel',w:4},'phone',w.phone)}
+    ${F({l:'Destino',t:'select',w:w.clientId?3:4,o:dO},'dest',w.dest||'')}${F({l:'Qué espera',w:w.clientId?5:4,ph:'Ej.: los precios de diciembre 2027'},'what',w.what)}${F({l:'Avisarle el',t:'date',w:3},'remind',w.remind)}
+    <div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="waitdel" data-id="${w.id}" title="Eliminar">${ic('trash')}</button></div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${wPhone(w)?`<a class="btn sm wa" href="${esc(waLink(wPhone(w),waitMsg(w)))}" target="_blank" rel="noopener">${ic('chat')}Avisar por WhatsApp</a>`:''}<button class="btn sm" data-act="waitdone" data-id="${w.id}">${ic('check')}Ya le he avisado</button></div></div>`).join('')||'<div class="hint">Nadie en lista de espera.</div>'}
+  ${waitlist().some(w=>w.done)?`<div class="hint">${waitlist().filter(w=>w.done).length} ya avisado(s).</div>`:''}</div>`}
+function waitAvisos(){const t=todayISO(),L=[];
+  for(const w of waitlist()){if(w.done)continue;
+    if(w.remind&&w.remind<=addDays(t,3))L.push({k:'wait',w,due:w.remind});
+    for(const o of offers())if(offerActive(o,t)&&(!o.dest||!w.dest||o.dest===w.dest)&&!(o.done||{})['w'+w.id])L.push({k:'waitoffer',w,o,due:t})}
+  return L}
+function waitRow(a,cls){const w=a.w,ph=wPhone(w),txt=waitMsg(w);
+  const b=a.k==='wait'?`<b>Avisa a ${esc(wName(w))}: lista de espera</b><span>Espera ${esc(w.what||'novedades')}${wDest(w)?' para '+esc(wDest(w)):''}.</span>`
+    :`<b>Oferta «${esc(a.o.name)}»: avisa a ${esc(wName(w))}</b><span>Está en tu lista de espera${wDest(w)?' para '+esc(wDest(w)):''}${w.what?' ('+esc(w.what)+')':''}.</span>`;
+  return`<div class="av ${a.k==='wait'?cls:''}"><div class="avi">📋</div><div class="avt">${b}</div><div class="avw">${a.k==='wait'?whenTxt(a.due):'Nueva'}</div>
+  <div class="avb">${ph?`<a class="btn sm wa" href="${esc(waLink(ph,txt))}" target="_blank" rel="noopener">${ic('chat')}Avisar</a>`:''}<button class="btn sm${ph?'':' pri'}" data-act="${a.k==='wait'?'waitdone':'waitofferdone'}" data-id="${w.id}"${a.o?` data-o="${a.o.id}"`:''}>${ic('check')}Hecho</button></div></div>`}
+
+/* ================= Resumen mensual ================= */
+const prevMonth=(m=todayISO().slice(0,7))=>{let [y,mo]=m.split('-').map(Number);mo--;if(!mo){mo=12;y--}return`${y}-${String(mo).padStart(2,'0')}`};
+let monM=prevMonth();
+const monthName=m=>fDlong(m+'-01',{month:'long',year:'numeric'});
+function monthStats(m){const inM=d=>String(d||'').startsWith(m),main=S.settings.defaultCurrency||'EUR';
+  const reqs=(REQ.items||[]).filter(it=>inM(it.ts)),guias=reqs.filter(it=>/gu[ií]a/i.test(it.form||'')),pres=reqs.filter(it=>!/gu[ií]a/i.test(it.form||''));
+  const created=S.quotes.filter(q=>inM(q.createdAt)),sent=S.quotes.filter(q=>inM(q.sentAt)),acc=S.quotes.filter(q=>q.status==='aceptada'&&inM(q.acceptedAt));
+  const trips=S.quotes.filter(q=>q.status==='aceptada'&&inM(q.endDate||q.startDate));
+  const sales=sumCur(acc.map(q=>[calc(q).total,q.currency])),profit=sumCur(acc.map(q=>{const p=profitOf(q);return[p.has&&p.known?p.profit:0,q.currency]}));
+  const cobr=sumCur(S.quotes.flatMap(q=>comLines(q).filter(l=>l.paid&&inM(l.paidDate)).map(l=>[lineMine(q,l),q.currency])));
+  const src={};acc.forEach(q=>{const k=clientOf(q)?.source||'Sin indicar';src[k]=(src[k]||0)+1});
+  const dst={};acc.forEach(q=>{const k=DESTS[q.dest]&&q.dest!=='otro'?DESTS[q.dest].l.split(' · ')[0]:(q.destination||'Otro');dst[k]=(dst[k]||0)+1});
+  const newCl=S.clients.filter(c=>acc.some(q=>q.clientId===c.id)&&!S.quotes.some(q=>q.clientId===c.id&&q.status==='aceptada'&&String(q.acceptedAt||'')<m)).length;
+  return{m,pres:pres.length,guias:guias.length,created:created.length,sent:sent.length,acc:acc.length,conv:sent.length?Math.round(acc.length/sent.length*100):null,sales,profit,cobr,trips:trips.length,src,dst,newCl,main}}
+function monthCard(){const t=todayISO().slice(0,7),ms=[];let m=t;for(let i=0;i<13;i++){ms.push(m);m=prevMonth(m)}
+  const a=monthStats(monM),b=monthStats(prevMonth(monM));
+  const cmp=(x,y)=>x>y?`<span style="color:#4F8A62">▲ ${x-y}</span>`:x<y?`<span style="color:#B5525C">▼ ${y-x}</span>`:'<span class="muted">=</span>';
+  const tile=(l,v,c)=>`<div><span>${l}</span><b>${v}</b>${c!=null?`<small style="display:block;font-size:11.5px;margin-top:2px">${c} <span class="muted">vs. mes anterior</span></small>`:''}</div>`;
+  const list=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`${esc(k)} (${v})`).join(' · ')||'—';
+  return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Resumen del mes<span style="flex:1"></span><select class="in" id="monm" style="width:190px">${ms.map(x=>`<option value="${x}" ${x===monM?'selected':''}>${monthName(x)}${x===t?' (en curso)':''}</option>`).join('')}</select><button class="btn sm pri" data-act="monpdf">${ic('pdf')}PDF</button></h3>
+  <div class="pstat" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    ${tile('Solicitudes de presupuesto',a.pres,cmp(a.pres,b.pres))}${tile('Guías descargadas',a.guias,cmp(a.guias,b.guias))}${tile('Cotizaciones enviadas',a.sent,cmp(a.sent,b.sent))}
+    ${tile('Reservas cerradas',a.acc,cmp(a.acc,b.acc))}${tile('Conversión',a.conv==null?'—':a.conv+' %',null)}${tile('Ventas',fmtCur(a.sales)||'—',null)}
+    ${tile('Tu beneficio previsto',fmtCur(a.profit)||'—',null)}${tile('Comisiones cobradas',fmtCur(a.cobr)||'—',null)}${tile('Viajes realizados',a.trips,null)}</div>
+  <div class="hint" style="margin-top:10px"><b>Clientes nuevos:</b> ${a.newCl} · <b>De dónde vienen las reservas:</b> ${list(a.src)} · <b>Destinos:</b> ${list(a.dst)}</div></div>`}
+function monthDoc(m){const a=monthStats(m),b=monthStats(prevMonth(m)),s=S.settings,logo=s.logo||ASSETS.logoH;
+  const row=(l,v,p)=>[{text:l,fontSize:9.5},{text:String(v),bold:true,fontSize:10,alignment:'right'},{text:p==null?'':String(p),fontSize:8.5,color:PC.muted,alignment:'right'}];
+  const list=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`${k} (${v})`).join(' · ')||'—';
+  return{pageSize:'A4',pageMargins:[MX,46,MX,46],info:{title:'Resumen de '+monthName(m),author:s.agencyName},defaultStyle:{font:'Sans',fontSize:9.3,lineHeight:1.3,color:PC.ink},
+    background:()=>[{canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:'#FFFDFA'}]}],
+    content:[{image:logo,fit:[180,58],alignment:'center',margin:[0,0,0,14]},{text:'RESUMEN DEL MES',font:'Caps',fontSize:8.5,characterSpacing:2.2,color:PC.gold,alignment:'center'},
+      {text:monthName(m).replace(/^./,c=>c.toUpperCase()),font:'Serif',bold:true,fontSize:28,color:PC.bur,alignment:'center',margin:[0,4,0,18]},
+      secTitle('01','Números del mes'),
+      {table:{widths:['*',110,110],body:[[{text:''},{text:'ESTE MES',font:'Caps',fontSize:7,color:PC.gold,alignment:'right'},{text:'MES ANTERIOR',font:'Caps',fontSize:7,color:PC.gold,alignment:'right'}],
+        row('Solicitudes de presupuesto',a.pres,b.pres),row('Guías gratis descargadas',a.guias,b.guias),row('Cotizaciones creadas',a.created,b.created),row('Cotizaciones enviadas',a.sent,b.sent),
+        row('Reservas cerradas',a.acc,b.acc),row('Conversión (reservas / enviadas)',a.conv==null?'—':a.conv+' %',b.conv==null?'—':b.conv+' %'),row('Ventas',fmtCur(a.sales)||'—',fmtCur(b.sales)||'—'),
+        row('Tu beneficio previsto',fmtCur(a.profit)||'—',fmtCur(b.profit)||'—'),row('Comisiones cobradas',fmtCur(a.cobr)||'—',fmtCur(b.cobr)||'—'),row('Viajes realizados',a.trips,b.trips),row('Clientes nuevos',a.newCl,b.newCl)]},
+        layout:{hLineWidth:(i,n)=>i===0||i===n.table.body.length?0:.5,vLineWidth:()=>0,hLineColor:()=>PC.line,paddingTop:()=>6,paddingBottom:()=>6,paddingLeft:()=>0,paddingRight:()=>4}},
+      secTitle('02','De dónde vienen'),{text:[{text:'Reservas por origen del cliente: ',bold:true},list(a.src)]},{text:[{text:'Reservas por destino: ',bold:true},list(a.dst)],margin:[0,6,0,0]},
+      {text:'Resumen generado por tu Cotizador Magic by Soraya el '+fD(todayISO())+'.',fontSize:7.5,color:PC.muted,italics:true,margin:[0,24,0,0]}]}}
+function monthAvisos(){const t=todayISO(),pm=prevMonth();if(+t.slice(8,10)>10||S.settings.monthSeen===pm)return[];return[{k:'month',m:pm,due:t}]}
+function monthRow(a){return`<div class="av"><div class="avi">📊</div><div class="avt"><b>Tu resumen de ${esc(monthName(a.m))} está listo</b><span>Solicitudes, cotizaciones, reservas, ventas y de dónde vienen tus clientes.</span></div><div class="avw">Este mes</div>
+  <div class="avb"><a class="btn sm pri" href="#/agency" data-act="monseen" data-m="${a.m}">Ver resumen</a><button class="btn sm" data-act="monseen" data-m="${a.m}">${ic('check')}Hecho</button></div></div>`}
+document.addEventListener('change',e=>{if(e.target.id==='monm'){monM=e.target.value;render()}});
 
 /* ================= Arranque ================= */
 (async function init(){
