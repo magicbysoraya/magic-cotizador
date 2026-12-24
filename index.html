@@ -450,7 +450,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.11';
+const APP_V='3.12';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -618,9 +618,9 @@ function imgField(path,val,small){
     <div class="imgbtns"><button class="btn sm" data-imgact="upload" data-path="${path}">Subir…</button><button class="btn sm" data-imgact="paste" data-path="${path}">Pegar</button>${val?`<button class="btn sm danger" data-imgact="remove" data-path="${path}">Quitar</button>`:''}</div>`;
 }
 function scopeObj(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5))}
+  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5));if(sc.startsWith('offer:'))return offerOf(sc.slice(6))}
 function afterScopeChange(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
+  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('offer:')){saveSettings();renderChrome();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
 async function setImage(el,path,blob){
   try{const obj=scopeObj(el);const data=await compressImage(blob,path==='logo'?1000:S.gallery.includes(obj)?1400:1800);setPath(obj,path,data);afterScopeChange(el);const ga=obj===S.cur&&galAutoAdd(path,data);if(S.cur&&obj===S.cur)await flush();render();toast(ga?'Imagen añadida y guardada en tu galería ✨':'Imagen añadida')}
   catch(e){toast('No se pudo leer la imagen')}
@@ -710,7 +710,8 @@ function viewBookings(done){
    ${mine.length?`<p class="muted" style="margin:-6px 0 16px;font-size:13px">${done?'Los viajes más recientes aparecen primero.':'Los viajes más próximos aparecen primero. Cuando termina un viaje, pasa solo a <a href="#/done" style="color:var(--bur);font-weight:600">Viajes realizados</a>'+(other?` (${other})`:'')+'.'}</p>`:''}
    ${!mine.length?`<div class="empty">${done?'Aquí aparecerán los viajes ya terminados. Pasan solos desde Reservas el día después de la vuelta ✨':'Aquí aparecerán tus viajes reservados, con los más próximos arriba.<br><br>Cuando un cliente acepte una propuesta, abre la cotización y cambia su <b>Estado</b> a <b>Aceptada</b> ✨'}</div>`:''}
    ${mine.length&&!all.length?`<div class="empty">No hay viajes que coincidan con la búsqueda.</div>`:''}
-   ${list.length?`<div class="qgrid">${list.map(card).join('')}</div>`:''}`;
+   ${list.length?`<div class="qgrid">${list.map(card).join('')}</div>`:''}
+   ${done?'':offersCard()}`;
 }
 
 /* ---------- Editor ---------- */
@@ -823,14 +824,14 @@ function tabPrice(q){
 function viewClients(){
   const cs=S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name));
   return`<div class="top"><h1 class="pt">Clientes</h1><div class="sp"></div><button class="btn pri" data-act="newclient">${ic('plus')}Nuevo cliente</button></div>
-  ${cs.length?promoCard():''}${cs.length?cs.map(c=>{const qs=S.quotes.filter(q=>q.clientId===c.id),n=qs.length,last=qs.filter(q=>q.status==='aceptada').map(q=>q.endDate||q.startDate).filter(Boolean).sort().pop();
+  ${cs.length?promoCard():''}${cs.length?ambassadorsCard():''}${cs.length?cs.map(c=>{const qs=S.quotes.filter(q=>q.clientId===c.id),n=qs.length,last=qs.filter(q=>q.status==='aceptada').map(q=>q.endDate||q.startDate).filter(Boolean).sort().pop();
     const docs=(c.docs||[]).map((d,i)=>`<div class="drow ${d.exp&&d.exp<todayISO()?'late':''}">${F({l:'Viajero',w:4},`docs.${i}.name`,d.name)}${F({l:'Documento',t:'select',w:2,o:DOC_TYPES},`docs.${i}.type`,d.type||'DNI')}${F({l:'Número',w:3},`docs.${i}.num`,d.num)}${F({l:'Caduca el',t:'date',w:2},`docs.${i}.exp`,d.exp)}<div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="docdel" data-id="${c.id}" data-i="${i}" title="Eliminar">${ic('trash')}</button></div></div>`).join('');
     return`<div class="card item" data-scope="client:${c.id}"><div class="item-h"><div class="item-t"><span class="cn">${esc(c.name||'Sin nombre')}</span> <span class="muted" style="font-weight:400;font-size:12.5px">· ${n} cotización(es)${last?' · último viaje '+fD(last):''}</span></div>
     <button class="ib red" data-act="delclient" data-id="${c.id}" title="Eliminar">${ic('trash')}</button></div>
     <div class="grid">${F({l:'Nombre y apellidos',w:4},'name',c.name)}${F({l:'Email',t:'email',w:4},'email',c.email)}${F({l:'Teléfono',t:'tel',w:4,ph:'+34 600 000 000'},'phone',c.phone)}
     ${F({l:'Familia / acompañantes',w:6,ph:'Ej.: Pedro, Lucía (6) y Mario (9)'},'family',c.family)}${F({l:'Personajes / parques favoritos',w:6,ph:'Ej.: Frozen, Star Wars'},'favs',c.favs)}
     ${F({l:'Notas (alergias, fechas especiales, preferencias…)',w:7},'notes',c.notes)}${F({l:'Cumpleaños (uno por línea: nombre y fecha)',t:'textarea',w:5,rows:3,ph:'Lucía 14/03/2019\nMario 02/11/2016'},'bdays',c.bdays)}
-    ${F({l:'Cómo te conoció',t:'select',w:4,o:[['','—'],...SOURCES.map(x=>[x,x])]},'source',c.source)}</div>
+    ${F({l:'Cómo te conoció',t:'select',w:4,o:[['','—'],...SOURCES.map(x=>[x,x])]},'source',c.source)}${refField(c)}</div>
     <details class="docs" ${docs?'open':''}><summary>Documentos de los viajeros${(c.docs||[]).length?' ('+c.docs.length+')':''}</summary>${docs}<button class="btn sm" data-act="docadd" data-id="${c.id}">${ic('plus')}Añadir documento</button><div class="hint">Apunta el DNI, pasaporte o ESTA de cada viajero con su fecha de caducidad. Si alguno caduca antes de la vuelta de un viaje reservado, te avisaré en Inicio.</div></details></div>`}).join('')
   :'<div class="empty">Todavía no hay clientes.</div>'}`;
 }
@@ -1263,17 +1264,25 @@ main.addEventListener('click',async e=>{
       await saveOrShare(blob,`Informe de comisiones ${perLabel(agYear,agPer)}.pdf`,'application/pdf')}catch(err){t.remove();console.error(err);toast('No se pudo generar el informe')}break}
     case'repcsv':await saveOrShare(new Blob([reportCSV()],{type:'text/csv;charset=utf-8'}),`Informe de comisiones ${perLabel(agYear,agPer)}.csv`,'text/csv');break;
     case'sendpdf':{const k=b.dataset.k,txt=fillMsg(k,q);try{navigator.clipboard&&navigator.clipboard.writeText(txt).catch(()=>{})}catch(_){}
-      const t=toastBusy(k==='documentos'?'Generando la documentación…':'Generando el presupuesto…');
-      try{await flush();const p=await makePDF(q,k==='documentos'?{travel:true}:undefined);t.remove();
+      const t=toastBusy(k==='documentos'?'Generando la documentación…':k==='guia'?'Generando la guía de bienvenida…':'Generando el presupuesto…');
+      try{await flush();const p=k==='guia'?await makeWelcome(q):await makePDF(q,k==='documentos'?{travel:true}:undefined);t.remove();
         const file=new File([p.blob],p.name,{type:'application/pdf'});
         if(navigator.canShare&&navigator.canShare({files:[file]})){
-          try{await navigator.share({files:[file],text:txt});if(k==='propuesta'){markSent(q);touch();renderChrome()}toast('Si en WhatsApp no aparece el texto, mantén pulsado y elige «Pegar» ✨')}catch(err){if(err.name!=='AbortError'){downloadPDF(p);toast('Se ha descargado el PDF; el mensaje está copiado')}}}
+          try{await navigator.share({files:[file],text:txt});if(k==='propuesta'){markSent(q);touch();renderChrome()}if(k==='guia'){q.welcomeSent=todayISO();touch()}toast('Si en WhatsApp no aparece el texto, mantén pulsado y elige «Pegar» ✨')}catch(err){if(err.name!=='AbortError'){downloadPDF(p);toast('Se ha descargado el PDF; el mensaje está copiado')}}}
         else{downloadPDF(p);toast('Se ha descargado el PDF; el mensaje está copiado para pegarlo')}}
       catch(err){t.remove();console.error(err);toast('No se pudo generar el PDF')}break}
     case'traveldl':case'travelshare':{const t=toastBusy('Generando la documentación…');try{await flush();const p=await makePDF(q,{travel:true});t.remove();
       if(a==='traveldl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
         if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('documentos',q)})}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
       catch(err){t.remove();console.error(err);toast('No se pudo generar el PDF')}break}
+    case'welcomedl':case'welcomeshare':{const t=toastBusy('Generando la guía de bienvenida…');try{await flush();const p=await makeWelcome(q);t.remove();
+      if(a==='welcomedl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
+        if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('guia',q)});q.welcomeSent=todayISO();touch();render()}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
+      catch(err){t.remove();console.error(err);toast('No se pudo generar la guía')}break}
+    case'refthanks':{const c=S.clients.find(x=>x.id===b.dataset.id);if(c){c.refThanked=todayISO();saveClient(c);setTimeout(()=>{render();renderChrome()},b.tagName==='A'?400:0)}break}
+    case'offeradd':{offers().unshift({id:uid(),name:'',dest:'',from:'',to:'',bookBy:'',notes:'',done:{}});saveSettings();render();setTimeout(()=>$('[data-scope^="offer:"] input')?.focus(),30);break}
+    case'offerdel':{if(!confirm('¿Eliminar esta oferta?'))break;S.settings.offers=offers().filter(o=>o.id!==b.dataset.o);saveSettings();render();renderChrome();break}
+    case'offerdone':{const o=offerOf(b.dataset.o);if(o){o.done={...(o.done||{}),[b.dataset.q]:todayISO()};saveSettings();render();renderChrome()}break}
     case'mv':{const j=i+(+b.dataset.d);if(j<0||j>=q[sec].length)return;[q[sec][i],q[sec][j]]=[q[sec][j],q[sec][i]];touch();render();break}
     case'toggle':S.collapsed.has(b.dataset.id)?S.collapsed.delete(b.dataset.id):S.collapsed.add(b.dataset.id);render();break;
     case'gendays':{if(!q.startDate||!q.endDate){toast('Indica primero las fechas de inicio y fin en «Datos generales»');return}
@@ -2014,6 +2023,9 @@ const MSG_DEF={
   reencuentro:{l:'Volver a viajar (clientes que hace tiempo que no viajan)',t:'¡Hola {nombre}! ✨ ¡Cuánto tiempo! ¿Os apetece volver a vivir la magia Disney? Hay novedades muy bonitas y, si quieres, te preparo una propuesta sin compromiso. Un abrazo, {firma}'},
   recibida:{l:'Solicitud recibida',t:'¡Hola {nombre}! ✨ Gracias por escribirme. He recibido tu solicitud para {destino} y ya estoy preparando vuestra propuesta. En cuanto la tenga, te la envío. Un abrazo, {firma}'},
   promo:{l:'Promoción',t:'¡Hola {nombre}! ✨ Tengo una promoción muy especial para {destino} que creo que os va a encantar. ¿Te cuento los detalles? Un abrazo, {firma}'},
+  guia:{l:'Guía de bienvenida',t:'¡Hola {nombre}! ✨ Te envío vuestra guía de bienvenida para el viaje a {destino}: las fechas clave, qué llevar en la maleta y mis mejores consejos. ¡Ya queda menos! Un abrazo, {firma}'},
+  oferta:{l:'Oferta para una reserva',t:'¡Hola {nombre}! ✨ Ha salido una promoción para {destino} ({oferta}) y estoy comprobando si se puede aplicar a vuestra reserva. En cuanto lo sepa, te digo. Un abrazo, {firma}'},
+  gracias:{l:'Gracias por recomendarme',t:'¡Hola {nombre}! 💛 Quería darte las gracias de corazón por recomendarme a {recomendado}. Ya estoy preparando su viaje con muchísimo cariño. ¡Gracias por confiar en mí! Un abrazo, {firma}'},
   cumple:{l:'Felicitación de cumpleaños',t:'¡Feliz cumpleaños, {cumpleanero}! 🎂✨ Te deseo un día lleno de magia. Un abrazo muy fuerte, {firma} · {agencia}'},
 };
 const msgText=k=>(S.settings.msgs&&has(S.settings.msgs[k]))?S.settings.msgs[k]:MSG_DEF[k].t;
@@ -2075,6 +2087,7 @@ function defaultTasks(q){const s=q.startDate,e=q.endDate||q.startDate,d=q.dest,t
   if(d==='wdw'&&s)add('Reservar Lightning Lane',addDays(s,-7));
   if(d==='dcl'&&s){add('Reservar excursiones y actividades del crucero',addDays(s,-60));add('Completar el check-in online del crucero',addDays(s,-30))}
   if((q.flights||[]).length&&s)add('Hacer el check-in online de los vuelos',addDays(s,-2));
+  if(s)add('Enviar la guía de bienvenida al cliente',addDays(s,-45),'guia');
   if(s)add('Enviar la documentación de viaje al cliente',addDays(s,-7),'documentos');
   if(s)add('Mensaje de buen viaje',addDays(s,-1),'buenviaje');
   if(e)add('Mensaje de bienvenida y pedir opinión',addDays(e,2),'vuelta');
@@ -2094,11 +2107,11 @@ function fillMsg(key,q,extra={}){const cl=q?clientOf(q):extra.client,s=S.setting
   const V={nombre:(cl?.name||'').split(' ')[0]||'',cliente:cl?.name||'',viaje:q?.title||'',destino:q?(q.destination||DESTS[q.dest]?.l||''):(extra.destino||''),
     fechas:q?.startDate?rangeText(q.startDate,q.endDate).toLowerCase():'',total:q?totalText(q):'',pendiente:q?money(ps.pending,q.currency):'',
     dias:q?.startDate?String(Math.max(0,daysBetween(todayISO(),q.startDate))):'',referencia:q?.ref||'',agencia:s.agencyName||'',firma:s.ownerName||s.agencyName||'',
-    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||''};
+    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||''};
   return msgText(key).replace(/\{(\w+)\}/g,(m,k)=>V[k]!=null?V[k]:m).replace(/\s+([,.!])/g,'$1').trim()}
 function msgButtons(key,q,extra={}){const cl=q?clientOf(q):extra.client;const txt=fillMsg(key,q,extra);
-  const subj=key==='cumple'?'¡Feliz cumpleaños!':(q?.title||S.settings.agencyName);
-  const pdf=q&&(key==='propuesta'||key==='documentos');
+  const subj=key==='cumple'?'¡Feliz cumpleaños!':key==='gracias'?'¡Gracias por recomendarme!':(q?.title||S.settings.agencyName);
+  const pdf=q&&(key==='propuesta'||key==='documentos'||key==='guia');
   const wa=`<a class="btn sm${pdf?'':' wa'}" href="${esc(waLink(cl?.phone,txt))}" target="_blank" rel="noopener"${q?` data-act="msgsent" data-k="${key}" data-q="${q.id}"${extra.flag?` data-f="${extra.flag}"`:''}`:''}>${ic('chat')}${pdf?'Solo texto':'WhatsApp'}</a>`;
   return(pdf?`<button class="btn sm wa" data-act="sendpdf" data-k="${key}">${ic('chat')}WhatsApp + PDF</button>`:'')+wa+
     (cl?.email?`<a class="btn sm" href="${esc(mailLink(cl.email,subj,txt))}">${ic('mail')}Correo</a>`:'')+
@@ -2134,12 +2147,13 @@ function tabBook(q){
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Lista de tareas<span style="flex:1"></span>
      <button class="btn sm" data-act="taskdefaults">${(q.tasks||[]).length?'Añadir las tareas típicas que falten':'Crear tareas típicas'}</button><button class="btn sm pri" data-act="taskadd">${ic('plus')}Añadir tarea</button></h3>
      ${tasks||'<div class="hint">Sin tareas. «Crear tareas típicas» prepara la lista según el destino y las fechas: restaurantes, documentación, check-in, mensajes…</div>'}</div>
+  ${acc?welcomeCard(q):''}
   <div style="margin-bottom:18px">
    <div class="card"><h3>Documentación de viaje</h3><div class="grid">${F({l:'Localizadores para el cliente (uno por línea; salen en la documentación)',t:'textarea',rows:5,ph:'Hotel Disney: 12345678\nVueling: ABC123\nSeguro: 52M004'},'bookingRefs',q.bookingRefs)}</div>
      <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 12px">PDF para entregar al cliente antes de salir: vuelos, hotel, entradas, restaurantes e itinerario, con los localizadores y tu contacto. Sin precios ni condiciones.</p>
      <button class="btn" data-act="traveldl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="travelshare">${ic('share')}Compartir documentación</button></div>
   </div>
-  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
+  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
      <div class="hint">Puedes cambiar los textos en Ajustes → Plantillas de mensajes.</div></div>`}
 LIVE.paybox=()=>{const q=S.cur,p=payState(q),cur=q.currency;
   return`<div class="pstat"><div><span>Total del viaje</span><b>${money(p.total,cur)}</b></div><div><span>Pagado</span><b class="g">${money(p.paid,cur)}</b></div><div><span>Pendiente</span><b class="${p.pending>0?'r':'g'}">${money(p.pending,cur)}</b></div></div>
@@ -2162,7 +2176,7 @@ function avisos(){const t=todayISO(),L=[];
   for(const q of S.quotes){if(q.status!=='aceptada'||!q.startDate||q.startDate<=t)continue;const nx=cancelNext(q);if(nx&&nx.from<=addDays(t,10))L.push({k:'cancel',q,x:nx,now:cancelNow(q),due:nx.from})}
   for(const x of pendingComs())if(x.due&&x.due<=addDays(t,7))L.push({k:'com',q:x.q,l:x.l,due:x.due});
   if(backupDue())L.push({k:'backup',due:t});
-  L.push(...socAvisos());L.push(...opAvisos());
+  L.push(...socAvisos());L.push(...opAvisos());L.push(...referAvisos());L.push(...offerAvisos());
   for(const it of REQ.items||[]){const d=String(it.ts||'').slice(0,10);if(reqSt(it)!=='nueva'||REQ.state[it.id]?.replied||!/^\d{4}-\d\d-\d\d$/.test(d))continue;if(d<=addDays(t,-1)&&d>=addDays(t,-30))L.push({k:'req',it,due:addDays(d,1)})}
   for(const q of S.quotes){const f=q.flags||{};
     if(['borrador','enviada'].includes(q.status)&&(q.sentAt||q.status==='enviada')){
@@ -2183,6 +2197,8 @@ function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='bday'){const who=a.b.name;return`<div class="av ${cls}"><div class="avi">🎂</div><div class="avt"><b>Cumpleaños de ${esc(who)}</b>${a.age?` · cumple ${a.age}`:''}<span>${esc(a.c.name)} · ${fDlong(a.due,{day:'numeric',month:'long'})}</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb">${msgButtons('cumple',null,{client:a.c,who:who.split(' ')[0]})}</div></div>`}
   if(a.k==='req'){const it=a.it;return`<div class="av ${cls}"><div class="avi">📩</div><div class="avt"><b>Solicitud sin responder: ${esc(it.name||'Sin nombre')}</b><span>${esc(it.form)} · recibida el ${fD(String(it.ts).slice(0,10))}. Contéstale para que sepa que la estás preparando.</span></div><div class="avw">Hace ${daysBetween(String(it.ts).slice(0,10),t)} día${daysBetween(String(it.ts).slice(0,10),t)===1?'':'s'}</div><div class="avb">${reqReplyBtn(it,'Responder')}<a class="btn sm" href="#/requests">Ver</a></div></div>`}
   if(a.k==='soc')return socAvisoRow(a,cls);
+  if(a.k==='refer')return referRow(a,cls);
+  if(a.k==='offer')return offerRow(a,cls);
   if(a.k==='backup'){const lb=S.settings.lastBackup;return`<div class="av ${cls}"><div class="avi">💾</div><div class="avt"><b>Haz una copia de seguridad</b><span>${lb?'Última copia: '+fD(lb):'Aún no has hecho ninguna copia'}. Tus datos solo están en este dispositivo: guárdala en iCloud Drive.</span></div><div class="avw">Esta semana</div><div class="avb"><button class="btn sm pri" data-act="export">${ic('save')}Guardar copia</button></div></div>`}
   if(a.k==='com'){const q=a.q,l=a.l;return`<div class="av ${cls}"><div class="avi">💰</div><div class="avt"><b>Comisión por cobrar: ${shareOf(q)!=null?money(lineMine(q,l),q.currency)+' (tu parte)':money(num(l.amount),q.currency)+' (de la agencia)'}</b><span>${esc(lineName(l))} · ${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a>${q.endDate||q.startDate?' · viaje del '+fD(q.startDate||q.endDate):''}. Comprueba si ${esc(hostAg())} te ha pagado tu parte.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><button class="btn sm pri" data-act="comdone" data-q="${q.id}" data-l="${l.id}">${ic('check')}Cobrada</button></div></div>`}
   if(a.k==='cancel'){const q=a.q;return`<div class="av ${cls}"><div class="avi">⚠️</div><div class="avt"><b>Suben los gastos de cancelación: ${money(a.now,q.currency)} → ${money(num(a.x.amount),q.currency)}</b><span>${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · desde el ${fDlong(a.due,{day:'numeric',month:'long'})}. Confirma con el cliente antes de esa fecha.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><a class="btn sm" href="#/q/${q.id}/book">Ver reserva</a></div></div>`}
@@ -3322,6 +3338,157 @@ function planNumbers(){const t=todayISO(),from=addDays(t,-35),s=S.social,lines=[
 async function planCopyNums(){const txt=planNumbers();try{await navigator.clipboard.writeText(txt);toast('Números copiados ✨ Pégaselos a Claude junto con «Plan de la semana»',5000)}
   catch(_){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="mbox"><h3>Tus números</h3><textarea class="in" rows="12" style="width:100%">${esc(txt)}</textarea><div class="rbtns" style="margin-top:10px"><button class="btn" onclick="this.closest('.modal').remove()">Cerrar</button></div></div>`;document.body.appendChild(m);m.querySelector('textarea').select()}}
 document.head.insertAdjacentHTML('beforeend',`<style>.pkeys{margin:4px 0 8px;padding-left:20px;line-height:1.55;font-size:14px}.panal{font-size:13.5px;line-height:1.6;margin-top:8px;color:var(--ink,#3b2a2f)}</style>`);
+
+/* ================= Guía de bienvenida (PDF para el cliente) ================= */
+const WINTER=[11,12,1,2,3],SUMMER=[6,7,8,9];
+function guiaMonth(q){return q.startDate?+q.startDate.slice(5,7):0}
+function guiaTimeline(q){const s=q.startDate,d=q.dest,L=[];if(!s)return L;
+  const add=(days,text)=>L.push({due:addDays(s,-days),text});
+  add(60,'Revisamos juntos que el DNI o pasaporte de todos los viajeros esté en vigor (también el de los niños).');
+  if(USA_DEST.includes(d))add(30,'Cada viajero debe tener la ESTA aprobada. Tramitadla cuanto antes en la web oficial del Gobierno de EE. UU.');
+  if(['dlp','wdw','dlr','tdr'].includes(d))add(60,'Se abren las reservas de restaurantes: contadme qué os apetece y me encargo de reservarlos.');
+  if(d==='wdw')add(7,'Reservamos las Lightning Lane para ahorrar colas en las atracciones que más os gustan.');
+  if(d==='dcl'){add(60,'Elegimos las excursiones y actividades del crucero.');add(30,'Completamos el check-in online del crucero.')}
+  add(7,'Os envío la documentación de viaje con todos los localizadores y horarios.');
+  if((q.flights||[]).length)add(2,'Check-in online de los vuelos y tarjetas de embarque en el móvil.');
+  add(1,'Maletas listas y la app oficial del parque descargada.');
+  L.push({due:s,text:'¡Empieza la magia! Estoy disponible por WhatsApp durante todo el viaje.'});
+  return L.sort((a,b)=>a.due.localeCompare(b.due))}
+function guiaMaleta(q){const d=q.dest,m=guiaMonth(q),usa=USA_DEST.includes(d),kids=num(q.children)>0;
+  const docs=['DNI o pasaporte de cada viajero',usa?'ESTA aprobada de cada viajero (impresa o en el móvil)':null,'Tarjeta sanitaria'+(usa?' y seguro de viaje':' europea y seguro de viaje'),'Tarjeta bancaria sin comisiones en el extranjero','Esta guía y la documentación del viaje en el móvil'].filter(Boolean);
+  const ropa=['Calzado muy cómodo y ya usado (se camina mucho)','Ropa cómoda por capas'];
+  if(d==='dlp'){if(WINTER.includes(m))ropa.push('Abrigo, gorro, guantes y bufanda: en invierno hace mucho frío','Calcetines gruesos y una muda de repuesto');else if(SUMMER.includes(m))ropa.push('Gorra, gafas de sol y ropa fresca','Una chaqueta fina para la noche');else ropa.push('Chaqueta ligera y algo de abrigo para la noche');ropa.push('Chubasquero o paraguas plegable: en París llueve a menudo')}
+  else if(['wdw','uor'].includes(d))ropa.push('Ropa fresca, gorra y gafas de sol','Bañador y chanclas para la piscina del hotel','Chubasquero ligero: en verano hay tormentas por la tarde',WINTER.includes(m)?'Una sudadera para las noches más frescas':'Ropa que se seque rápido (en las atracciones de agua os mojaréis)');
+  else if(d==='dcl')ropa.push('Bañador, chanclas y ropa de playa','Ropa algo más elegante para alguna cena','Un disfraz o camiseta pirata para la noche pirata','Una chaqueta fina para la cubierta por la noche');
+  else ropa.push('Gorra, gafas de sol y chubasquero ligero');
+  const parque=['Crema solar de protección alta'+(d==='dlp'&&WINTER.includes(m)?' (también en invierno)':''),'Batería externa y cable de carga','Botella de agua rellenable','Mochila pequeña para el día',usa?'Adaptador de enchufe americano':null,'Bolsa impermeable para el móvil'].filter(Boolean);
+  const peques=kids?['Carrito ligero para los más pequeños (aunque caminen, al final del día se agradece)','Muda de repuesto y toallitas','Snacks y su botella de agua','Libreta y bolígrafo gordo para las firmas de los personajes','Pulsera o tarjeta con vuestro teléfono en el bolsillo'+(d==='dcl'?'':', por si se pierden')]:[];
+  return[['Documentación y dinero',docs],['Ropa',ropa],['Para los parques',parque],...(kids?[['Para los peques',peques]]:[])]}
+const GUIA_TIPS={
+  dlp:['Descargad la app oficial de Disneyland Paris y vinculad vuestra reserva: veréis los tiempos de espera, horarios y espectáculos.','Llegad a la apertura del parque: la primera hora es la de menos colas.','Si os alojáis en un hotel Disney, aprovechad las Horas Mágicas Extra para entrar antes que el resto.','Para el espectáculo nocturno del castillo, coged sitio entre 30 y 45 minutos antes.','Comed antes de las 12:00 o después de las 14:00 para evitar las horas de más gente.','Si queréis ahorrar colas en las atracciones top, preguntadme por el Premier Access.'],
+  wdw:['Descargad la app My Disney Experience y vinculad vuestra reserva: tiempos de espera, Lightning Lane y pedidos de comida desde el móvil.','Llegad antes de la apertura: las primeras horas son las mejores para las atracciones más populares.','Si os alojáis en un hotel Disney, aprovechad la entrada anticipada a los parques.','En verano, haced una pausa a mediodía en la piscina del hotel y volved al parque por la tarde.','Usad el pedido por móvil (Mobile Order) en los restaurantes de servicio rápido para no hacer cola.','Bebed mucha agua: en los restaurantes de servicio rápido os dan vasos de agua con hielo gratis.'],
+  uor:['Descargad la app oficial de Universal Orlando: tiempos de espera, mapas y horarios de espectáculos.','Si os alojáis en un hotel de Universal, aprovechad la entrada anticipada a los parques.','En algunas montañas rusas hay que dejar las bolsas en taquillas gratuitas: llevad lo mínimo.','Si os gusta Harry Potter, la varita interactiva hace magia en muchos rincones del Mundo Mágico.','Con el Express Pass os saltáis gran parte de las colas: preguntadme si os interesa.'],
+  dlr:['Descargad la app de Disneyland y vinculad vuestras entradas: tiempos de espera, Lightning Lane y pedidos de comida.','Los dos parques están uno frente al otro: es fácil cambiar de parque en el mismo día si tenéis entrada Park Hopper.','Llegad a la apertura: es el mejor momento para las atracciones más populares.','Para los espectáculos nocturnos, coged sitio con tiempo.','Usad el pedido por móvil en los restaurantes de servicio rápido.'],
+  dcl:['Descargad la app de Disney Cruise Line antes de embarcar: allí veréis el programa diario y podréis chatear a bordo.','El primer día las maletas llegan tarde al camarote: llevad el bañador y lo imprescindible en el equipaje de mano.','Llegad al puerto a la hora indicada en vuestra documentación.','Apuntad a los peques en los clubs infantiles nada más embarcar.','Revisad cada noche el programa del día siguiente: hay espectáculos, encuentros con personajes y fiestas temáticas.'],
+  def:['Descargad la app oficial del parque o del destino y vinculad vuestra reserva.','Llegad a la apertura: las primeras horas son las de menos colas.','Llevad calzado cómodo y haced pausas para descansar.','Guardad en el móvil una foto de vuestra documentación.']};
+function guiaTips(q){const L=(GUIA_TIPS[q.dest]||GUIA_TIPS.def).slice();
+  if(q.occasion&&['dlp','wdw','dlr'].includes(q.dest)&&!/^primera visita$/i.test(q.occasion))L.push(`Celebráis ${q.occasion.toLowerCase()}: pedid vuestra chapa de celebración gratuita en el punto de información del parque (City Hall) y llevadla puesta.`);
+  if(/^primera visita$/i.test(q.occasion||'')&&['dlp','wdw','dlr'].includes(q.dest))L.push('Es vuestra primera visita: pedid la chapa gratuita de «primera visita» en el punto de información del parque (City Hall).');
+  return L}
+async function welcomeDoc(q){
+  const s=S.settings,cl=clientOf(q),nights=daysBetween(q.startDate,q.endDate),logo=s.logo||ASSETS.logoH;
+  const contact=[s.phone,s.email,s.instagram,s.web].filter(has);
+  const first=(cl?.name||'').split(' ')[0];
+  const cov=coverOf(q),covImg=cov?await cropTo(cov,1500,Math.round(1500*300/PW)):null;
+  const destL=q.destination||DESTS[q.dest]?.l||'';
+  const left=q.startDate?daysBetween(todayISO(),q.startDate):null;
+  let n=0;const N=()=>String(++n).padStart(2,'0');
+  const content=[];
+  // ---- Portada ----
+  content.push({stack:[
+    {text:'',margin:[0,covImg?262:250,0,0]},
+    {image:logo,fit:[230,74],alignment:'center',margin:[0,0,0,26]},
+    {text:('Guía de bienvenida'+(destL?' · '+destL:'')).toUpperCase(),font:'Caps',fontSize:8.5,characterSpacing:2.2,color:PC.gold,alignment:'center'},
+    {text:first?`¡${first}, ya queda menos para vivir la magia!`:'¡Ya queda menos para vivir la magia!',font:'Serif',bold:true,fontSize:30,color:PC.bur,alignment:'center',lineHeight:.95,margin:[20,14,20,10]},
+    q.startDate?{text:rangeText(q.startDate,q.endDate),font:'Serif',italics:true,fontSize:15,color:'#5E5650',alignment:'center'}:null,
+    left!=null&&left>0?{text:`Faltan ${left} día${left===1?'':'s'}`,font:'Caps',fontSize:10,characterSpacing:1.6,color:PC.gold,alignment:'center',margin:[0,14,0,0]}:null,
+  ].filter(Boolean),pageBreak:'after'});
+  const coverBg=[{canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:PC.cream}]},
+    covImg?{image:covImg,width:PW,height:300,absolutePosition:{x:0,y:0}}:{canvas:[{type:'rect',x:0,y:0,w:PW,h:300,color:PC.soft}],absolutePosition:{x:0,y:0}},
+    covImg?null:{image:ASSETS.mono,fit:[150,80],absolutePosition:{x:PW/2-75,y:110}},
+    {canvas:[{type:'line',x1:0,y1:0,x2:PW,y2:0,lineWidth:3,lineColor:PC.gold}],absolutePosition:{x:0,y:300}},
+    cl?{text:[{text:'PREPARADA PARA  ',font:'Caps',fontSize:7,color:PC.gold,characterSpacing:1.3},{text:cl.name+(has(cl.family)?' · '+cl.family:''),fontSize:9.5}],alignment:'center',absolutePosition:{x:0,y:PH-92}}:null,
+    contact.length?{text:contact.join('    ·    '),fontSize:7.8,color:PC.muted,alignment:'center',absolutePosition:{x:0,y:PH-38}}:null].filter(Boolean);
+  // ---- 01 Vuestro viaje ----
+  content.push(secTitle(N(),'Vuestro viaje'));
+  const h=(q.hotels||[]).find(x=>has(x.name)),fl=(q.flights||[]).filter(f=>has(f.origin)||has(f.flightNo));
+  content.push(card([kvGrid([['Destino',destL||'—'],['Fechas',q.startDate?fDshort(q.startDate)+' – '+fDshort(q.endDate||q.startDate):'—'],['Duración',nights>0?`${nights+1} días / ${nights} noches`:''],
+    ['Viajeros',travellers(q)],['Alojamiento',h?h.name:''],['Régimen',h?.regime||''],['Celebráis',q.occasion||''],['Referencia',q.ref]].filter(x=>has(x[1])),2)]));
+  if(fl.length)content.push(card([{text:'VUELOS',font:'Caps',fontSize:7.5,color:PC.gold,characterSpacing:1,margin:[0,0,0,4]},
+    ...fl.map(f=>({text:[{text:[f.date?fDshort(f.date):'',f.depTime].filter(has).join(' · ')+'   ',bold:true},`${f.origin||'?'} – ${f.destination||'?'}`,[f.airline,f.flightNo].filter(has).length?{text:'   '+[f.airline,f.flightNo].filter(has).join(' '),color:PC.muted}:''],fontSize:9,margin:[0,0,0,3]}))]));
+  const pend=(q.payments||[]).filter(p=>!p.paid&&has(p.amount));
+  if(pend.length)content.push(card([{text:'PAGOS PENDIENTES',font:'Caps',fontSize:7.5,color:PC.gold,characterSpacing:1,margin:[0,0,0,4]},
+    ...pend.map(p=>({columns:[{text:p.concept||'Pago',width:'*'},{text:p.due?'antes del '+fD(p.due):'',width:'auto',color:PC.muted,margin:[0,0,14,0]},{text:money(num(p.amount),q.currency),bold:true,width:'auto'}],fontSize:9,margin:[0,0,0,3]}))]));
+  // ---- 02 Fechas clave ----
+  const tl=guiaTimeline(q);
+  if(tl.length){content.push(secTitle(N(),'Fechas clave antes de salir'));
+    content.push({unbreakable:true,table:{widths:[88,'*'],body:tl.map(x=>[{text:x.due<todayISO()?'Cuanto antes':fDlong(x.due,{day:'numeric',month:'long'}),font:'Serif',bold:true,fontSize:11,color:PC.bur},{text:x.text,fontSize:9}])},
+      layout:{hLineWidth:(i,node)=>i===0||i===node.table.body.length?0:.5,vLineWidth:()=>0,hLineColor:()=>PC.line,paddingTop:()=>6,paddingBottom:()=>6,paddingLeft:()=>0,paddingRight:()=>8},margin:[0,0,0,8]})}
+  // ---- 03 Maleta ----
+  content.push(secTitle(N(),'Qué llevar en la maleta'));
+  const groups=guiaMaleta(q),boxes=groups.map(([t,arr])=>card([{text:t.toUpperCase(),font:'Caps',fontSize:7.5,color:PC.gold,characterSpacing:1,margin:[0,0,0,5]},bulletList(arr,true)]));
+  for(let i=0;i<boxes.length;i+=2)content.push({columns:[{...boxes[i],width:'*'},boxes[i+1]?{...boxes[i+1],width:'*'}:{text:'',width:'*'}],columnGap:10,unbreakable:true});
+  // ---- 04 Consejos ----
+  content.push(secTitle(N(),'Mis consejos para '+(DESTS[q.dest]&&q.dest!=='otro'?DESTS[q.dest].l.split(' · ')[0]:'vuestro viaje')));
+  content.push({unbreakable:true,stack:guiaTips(q).map((t,i)=>({columns:[{text:String(i+1),font:'Serif',bold:true,fontSize:14,color:PC.gold,width:22},{text:t,fontSize:9.2,width:'*',margin:[0,2,0,0]}],margin:[0,0,0,7]}))});
+  // ---- 05 Antes de salir ----
+  content.push(secTitle(N(),'Lista para el día de salida'));
+  content.push({unbreakable:true,stack:[bulletList(travelChecklist(q).filter(x=>!/^Esta documentación/.test(x)),true)]});
+  // ---- Contacto ----
+  content.push({unbreakable:true,margin:[0,24,0,0],stack:[card([
+    {text:'Estoy a vuestro lado',font:'Serif',bold:true,fontSize:18,color:PC.bur,alignment:'center'},
+    {text:'Antes y durante el viaje, escribidme para cualquier cosa que necesitéis.',fontSize:9.2,alignment:'center',margin:[0,4,0,8]},
+    kvGrid([['WhatsApp',s.phone],['Email',s.email],['Instagram',s.instagram]].filter(x=>has(x[1])),3)].filter(Boolean),{fill:PC.soft}),
+    {image:ASSETS.mono,fit:[70,34],alignment:'center',margin:[0,14,0,8]},
+    {text:'¡Que disfrutéis muchísimo de la magia!',font:'Serif',italics:true,fontSize:16,color:PC.bur,alignment:'center'},
+    {text:[s.agencyName,s.tagline].filter(has).join(' · ').toUpperCase(),font:'Caps',fontSize:7.5,color:PC.gold,characterSpacing:1.6,alignment:'center',margin:[0,6,0,0]}]});
+  for(let i=content.length-2;i>=0;i--){const a=content[i],b=content[i+1];if(a&&a.headlineLevel===1&&b&&(b.unbreakable||b.columns))content.splice(i,2,{unbreakable:true,stack:[a,b]})}
+  return{pageSize:'A4',pageMargins:[MX,66,MX,58],info:{title:'Guía de bienvenida · '+(q.title||''),author:s.agencyName},
+    defaultStyle:{font:'Sans',fontSize:9.3,lineHeight:1.3,color:PC.ink},
+    background:p=>p===1?coverBg:[{canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:'#FFFDFA'}]}],
+    header:p=>p===1?null:{margin:[MX,24,MX,0],columns:[{image:ASSETS.mono,fit:[44,22],width:60},{text:'Guía de bienvenida  ·  '+(cl?.name||q.title||''),alignment:'right',fontSize:7,color:PC.muted,margin:[0,7,0,0]}]},
+    footer:(p,c)=>p===1?null:{margin:[MX,16,MX,0],stack:[{canvas:[{type:'line',x1:0,y1:0,x2:CW,y2:0,lineWidth:.5,lineColor:PC.goldL}]},{columns:[{text:[s.agencyName,s.tagline].filter(has).join(' · ').toUpperCase(),font:'Caps',fontSize:6.6,color:PC.gold,characterSpacing:1.2},{text:`${p} / ${c}`,alignment:'right',fontSize:7.5,color:PC.muted}],margin:[0,6,0,0]}]},
+    content}}
+async function makeWelcome(q){const dd=await welcomeDoc(q);const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(dd).getBlob(res)}catch(e){rej(e)}});
+  const name=`Guía de bienvenida - ${q.title||q.ref}${clientName(q)?' - '+clientName(q):''}`.replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf';
+  return{blob,name,url:URL.createObjectURL(blob)}}
+function welcomeCard(q){return`<div class="card" style="margin-bottom:18px"><h3>Guía de bienvenida</h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">PDF para regalar al cliente unas semanas antes del viaje: resumen del viaje, fechas clave, qué llevar en la maleta (según destino, mes y si viajan niños), tus consejos y tu contacto. Se crea solo con los datos de la reserva.</p>
+  <button class="btn" data-act="welcomedl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="welcomeshare">${ic('share')}Compartir guía</button>${q.welcomeSent?` <span class="muted" style="font-size:12.5px;margin-left:6px">${ic('check')} Enviada el ${fD(q.welcomeSent)}</span>`:''}</div>`}
+
+/* ================= Programa de recomendaciones ================= */
+const refBy=c=>c&&c.refBy?S.clients.find(x=>x.id===c.refBy):null;
+const referred=c=>S.clients.filter(x=>x.refBy===c.id);
+const clientBooked=c=>S.quotes.filter(q=>q.clientId===c.id&&q.status==='aceptada');
+function refField(c){const opts=S.clients.filter(x=>x.id!==c.id).sort((a,b)=>a.name.localeCompare(b.name));
+  return`<label class="fld" style="grid-column:span 4"><span>Te lo recomendó</span><select class="in" data-b="refBy"><option value="">—</option>${opts.map(o=>`<option value="${o.id}" ${o.id===c.refBy?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label>
+  ${referred(c).length?`<div class="fld" style="grid-column:span 4"><span>Te ha recomendado a</span><div class="hint" style="margin:8px 0 0">${referred(c).map(x=>`<a href="#/clients/${x.id}" style="color:var(--bur)">${esc(x.name)}</a>`).join(', ')}</div></div>`:''}`}
+function ambassadors(){return S.clients.map(c=>{const R=referred(c);if(!R.length)return null;const bk=R.flatMap(clientBooked);
+  return{c,n:R.length,b:bk.length,sales:sumCur(bk.map(q=>[calc(q).total,q.currency]))}}).filter(Boolean).sort((a,b)=>b.b-a.b||b.n-a.n)}
+function ambassadorsCard(){const A=ambassadors();
+  return`<div class="card" style="margin-bottom:18px"><h3>Tus embajadores <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· clientes que te recomiendan</span></h3>
+  ${A.length?`<table class="ctbl">${A.slice(0,8).map((a,i)=>`<tr><td><b>${i+1}.</b> <a href="#/clients/${a.c.id}" style="color:var(--bur)">${esc(a.c.name)}</a></td><td>${a.n} recomendado${a.n>1?'s':''} · ${a.b} reserva${a.b===1?'':'s'}${Object.keys(a.sales).length?' · '+fmtCur(a.sales):''}</td></tr>`).join('')}</table>`
+  :'<div class="hint">Cuando un cliente nuevo llegue recomendado por otro, elige en su ficha «Te lo recomendó». La app te avisará para darle las gracias cuando reserve, y aquí verás a tus mejores embajadores.</div>'}</div>`}
+function referAvisos(){const t=todayISO(),L=[];
+  for(const c of S.clients){const by=refBy(c);if(!by||c.refThanked)continue;const bk=clientBooked(c);if(!bk.length)continue;
+    const d=bk.map(q=>q.acceptedAt||t).sort()[0];if(d<addDays(t,-90))continue;L.push({k:'refer',c,by,q:bk[0],due:d>t?t:d})}
+  return L}
+function referRow(a,cls){const txt=fillMsg('gracias',null,{client:a.by,who:a.c.name.split(' ')[0]});
+  return`<div class="av ${cls}"><div class="avi">💌</div><div class="avt"><b>Dale las gracias a ${esc(a.by.name)}</b><span>Te recomendó a <a href="#/clients/${a.c.id}">${esc(a.c.name)}</a>, que ya ha reservado. Un mensaje o un pequeño detalle hace que te siga recomendando.</span></div><div class="avw">${whenTxt(a.due)}</div>
+  <div class="avb">${a.by.phone?`<a class="btn sm wa" href="${esc(waLink(a.by.phone,txt))}" target="_blank" rel="noopener" data-act="refthanks" data-id="${a.c.id}">${ic('chat')}Agradecer</a>`:''}<button class="btn sm${a.by.phone?'':' pri'}" data-act="refthanks" data-id="${a.c.id}">${ic('check')}Hecho</button></div></div>`}
+
+/* ================= Ofertas para reservas ya hechas ================= */
+const offers=()=>S.settings.offers||(S.settings.offers=[]);
+const offerOf=id=>offers().find(o=>o.id===id);
+function offerActive(o,t=todayISO()){return!o.archived&&has(o.name)&&(!o.bookBy||o.bookBy>=t)}
+function offerMatches(o,t=todayISO()){if(!offerActive(o,t))return[];
+  return S.quotes.filter(q=>q.status==='aceptada'&&q.startDate&&q.startDate>t&&(!o.dest||q.dest===o.dest)
+    &&(!o.from||(q.endDate||q.startDate)>=o.from)&&(!o.to||q.startDate<=o.to))}
+function offerAvisos(){const t=todayISO(),L=[];
+  for(const o of offers())for(const q of offerMatches(o,t))if(!(o.done||{})[q.id])L.push({k:'offer',o,q,due:t});
+  return L}
+function offerRow(a,cls){const q=a.q,o=a.o,cl=clientOf(q),txt=fillMsg('oferta',q,{oferta:o.name});
+  return`<div class="av ${cls}"><div class="avi">🔔</div><div class="avt"><b>Oferta «${esc(o.name||'Sin nombre')}» para una reserva</b><span>${esc(clientName(q)||q.title)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · viaje del ${fD(q.startDate)}. Comprueba con el proveedor si se puede aplicar y avisa al cliente.</span></div><div class="avw">Nueva</div>
+  <div class="avb">${cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Avisar</a>`:''}<button class="btn sm${cl?.phone?'':' pri'}" data-act="offerdone" data-o="${o.id}" data-q="${q.id}">${ic('check')}Revisado</button></div></div>`}
+function offersCard(){const t=todayISO(),L=offers().filter(o=>!o.archived),dO=[['','Cualquier destino'],...Object.entries(DESTS).filter(([k])=>k!=='otro').map(([k,v])=>[k,v.l])];
+  return`<div class="card" style="margin:18px 0"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Ofertas para reservas ya hechas<span style="flex:1"></span><button class="btn sm pri" data-act="offeradd">${ic('plus')}Añadir oferta</button></h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Cuando salga una promoción, apúntala aquí. La app te dirá qué reservas de ese destino y fechas podrían aprovecharla, para que lo compruebes con el proveedor y avises al cliente.</p>
+  ${L.map(o=>{const M=offerMatches(o,t),pend=M.filter(q=>!(o.done||{})[q.id]);return`<div class="prow ${!offerActive(o,t)?'past':''}" data-scope="offer:${o.id}"><div class="grid">
+    ${F({l:'Oferta',w:4,ph:'Ej.: 25 % de descuento en hotel'},'name',o.name)}${F({l:'Destino',t:'select',w:3,o:dO},'dest',o.dest||'')}
+    ${F({l:'Viajes desde',t:'date',w:2},'from',o.from)}${F({l:'Viajes hasta',t:'date',w:2},'to',o.to)}
+    <div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="offerdel" data-o="${o.id}" title="Eliminar">${ic('trash')}</button></div>
+    ${F({l:'Reservar antes del',t:'date',w:3},'bookBy',o.bookBy)}${F({l:'Notas (condiciones, código…)',w:9},'notes',o.notes)}</div>
+    <div class="hint" style="margin:4px 0 0">${!offerActive(o,t)?'Oferta caducada.':M.length?`Puede interesar a ${M.length} reserva${M.length>1?'s':''}: ${M.map(q=>`<a href="#/q/${q.id}/book" style="color:var(--bur)">${esc(clientName(q)||q.ref)}</a>${(o.done||{})[q.id]?' ✓':''}`).join(', ')}${pend.length?'':' · todas revisadas'}`:'Ninguna reserva encaja por ahora.'}</div></div>`}).join('')||'<div class="hint">Aún no has añadido ofertas.</div>'}</div>`}
 
 /* ================= Arranque ================= */
 (async function init(){
