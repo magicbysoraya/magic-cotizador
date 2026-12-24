@@ -92,6 +92,7 @@ h1.pt{font-family:var(--serif);font-weight:600;font-size:34px;margin:0;color:var
 .rans{margin-top:12px}.rans summary,.rarch summary{cursor:pointer;color:var(--bur);font-weight:600;font-size:13.5px}
 .ra{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px;white-space:pre-wrap}.ra .rq{color:var(--muted);font-size:12px;margin-bottom:2px}
 .rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+@media (min-width:641px) and (max-width:1320px){.hdate{display:none}}
 .rbtns .rdel{color:#a0122e;margin-left:auto}.rbtns .rdel svg{stroke:#a0122e}
 .rarch{margin-top:18px}.rarch>summary{margin-bottom:12px}
 .badge{position:absolute;left:12px;bottom:9px;background:#fff;border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:700}
@@ -389,6 +390,7 @@ const I={
  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
  pdf:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6M9 15l3 3 3-3"/>',
  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
  back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',
  share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4M12 2v13"/>',
@@ -448,7 +450,9 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.10';
+const APP_V='3.11';
+const DLP_CAL='https://www.disneylandparis.com/es-es/';
+const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
 const LOGO=()=>S.settings.logo||ASSETS.logoH;
 
@@ -758,6 +762,7 @@ function tabGeneral(q){
     ${F({l:'Destino (texto que aparece en el PDF)',w:6,ph:'Ej.: Disneyland Paris + París'},'destination',q.destination)}
     <label class="fld" style="grid-column:span 8"><span>Cliente</span><div style="display:flex;gap:8px"><select data-b="clientId" class="in">${cl}</select><button class="btn sm" data-act="quickclient" style="flex:none">${ic('plus')}Nuevo</button></div></label>
     ${F({l:'Ocasión especial',t:'select',w:4,o:OCCASIONS.map(o=>[o,o||'—'])},'occasion',q.occasion)}
+    ${q.dest==='dlp'?`<div style="grid-column:span 12;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${dlpBtn('sm')}<span class="muted" style="font-size:12.5px">Mira qué días son más económicos antes de poner las fechas.</span></div>`:''}
     ${F({l:'Fecha de inicio',t:'date',w:3},'startDate',q.startDate)}
     ${F({l:'Fecha de fin',t:'date',w:3},'endDate',q.endDate)}
     ${F({l:'Adultos',t:'number',w:2},'adults',q.adults)}
@@ -2223,7 +2228,7 @@ function viewHome(){
   const sl=Object.entries(srcs).sort((a,b)=>b[1].n-a[1].n||b[1].v-a[1].v);const smx=Math.max(1,...sl.map(d=>d[1].n));
   const years=[...new Set([new Date().getFullYear(),...S.quotes.map(q=>+String(q.createdAt||'').slice(0,4)).filter(Boolean),...acc.map(q=>+accAt(q).slice(0,4)).filter(Boolean)])].sort((a,b)=>b-a);
   const hi=new Date().getHours();
-  return`<div class="top"><h1 class="pt">${hi<14?'¡Buenos días':hi<21?'¡Buenas tardes':'¡Buenas noches'}${s.ownerName?', '+esc(s.ownerName):''}! ✨</h1><div class="sp"></div><span class="muted hdate">${fDlong(t,{weekday:'long',day:'numeric',month:'long'})}</span><button class="btn pri" data-act="newquote">${ic('plus')}Nueva cotización</button></div>
+  return`<div class="top"><h1 class="pt">${hi<14?'¡Buenos días':hi<21?'¡Buenas tardes':'¡Buenas noches'}${s.ownerName?', '+esc(s.ownerName):''}! ✨</h1><div class="sp"></div><span class="muted hdate">${fDlong(t,{weekday:'long',day:'numeric',month:'long'})}</span>${dlpBtn('sm')}<button class="btn pri" data-act="newquote">${ic('plus')}Nueva cotización</button></div>
   ${searchBox()}
   ${socTodayCard()}
   <div class="card" style="margin-bottom:18px"><h3>Avisos <span class="muted" style="font-size:12px;font-family:Montserrat,sans-serif;font-weight:400">· lo que tienes que hacer estos días</span></h3>
