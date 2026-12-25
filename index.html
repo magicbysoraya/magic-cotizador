@@ -92,6 +92,7 @@ h1.pt{font-family:var(--serif);font-weight:600;font-size:34px;margin:0;color:var
 .rans{margin-top:12px}.rans summary,.rarch summary{cursor:pointer;color:var(--bur);font-weight:600;font-size:13.5px}
 .ra{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px;white-space:pre-wrap}.ra .rq{color:var(--muted);font-size:12px;margin-bottom:2px}
 .rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.cnote{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line,#EBE1D3);font-size:13.5px}.cnote>div:first-child{flex:none;width:96px;color:var(--muted,#8B8178);font-size:12.5px}
 .hfx{display:grid;grid-template-columns:170px 1fr;gap:16px;align-items:start}.hfi{margin-bottom:12px}@media (max-width:640px){.hfx{grid-template-columns:1fr}}
 @media (min-width:641px) and (max-width:1320px){.hdate{display:none}}
 .rbtns .rdel{color:#a0122e;margin-left:auto}.rbtns .rdel svg{stroke:#a0122e}
@@ -451,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.13';
+const APP_V='3.14';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -619,9 +620,9 @@ function imgField(path,val,small){
     <div class="imgbtns"><button class="btn sm" data-imgact="upload" data-path="${path}">Subir…</button><button class="btn sm" data-imgact="paste" data-path="${path}">Pegar</button>${val?`<button class="btn sm danger" data-imgact="remove" data-path="${path}">Quitar</button>`:''}</div>`;
 }
 function scopeObj(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5));if(sc.startsWith('offer:'))return offerOf(sc.slice(6));if(sc.startsWith('wait:'))return waitOf(sc.slice(5))}
+  if(sc==='quote')return S.cur;if(sc==='settings')return S.settings;if(sc.startsWith('client:'))return S.clients.find(c=>c.id===sc.slice(7));if(sc.startsWith('gal:'))return S.gallery.find(g=>g.id===sc.slice(4));if(sc==='soc')return S.social;if(sc==='exp')return S.expenses;if(sc.startsWith('post:'))return socPost(sc.slice(5));if(sc.startsWith('offer:'))return offerOf(sc.slice(6));if(sc.startsWith('wait:'))return waitOf(sc.slice(5));if(sc.startsWith('rtpl:'))return replyOf(sc.slice(5))}
 function afterScopeChange(el){const sc=el.closest('[data-scope]')?.dataset.scope||'quote';
-  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('offer:')||sc.startsWith('wait:')){saveSettings();renderChrome();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
+  if(sc==='quote')touch();else if(sc==='settings'){saveSettings();renderChrome()}else if(sc.startsWith('offer:')||sc.startsWith('wait:')||sc.startsWith('rtpl:')){saveSettings();renderChrome();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else if(sc.startsWith('gal:'))galSave();else if(sc==='soc'||sc.startsWith('post:')){socSave();if(sc.startsWith('post:')&&['date','series','title'].includes(el.dataset.b)&&el.closest('select,input[type=date]')){const p=scopeObj(el);if(el.dataset.b==='series'&&p.series&&!has(p.seriesN)){p.seriesN=socNextN(p.series);render()}}}else if(sc==='exp'){expSave();if(el.matches('select,input[type=date]'))setTimeout(render,0)}else{const c=scopeObj(el);if(c)saveClient(c)}}
 async function setImage(el,path,blob){
   try{const obj=scopeObj(el);const data=await compressImage(blob,path==='logo'?1000:S.gallery.includes(obj)?1400:1800);setPath(obj,path,data);afterScopeChange(el);const ga=obj===S.cur&&galAutoAdd(path,data);if(S.cur&&obj===S.cur)await flush();render();toast(ga?'Imagen añadida y guardada en tu galería ✨':'Imagen añadida')}
   catch(e){toast('No se pudo leer la imagen')}
@@ -824,7 +825,7 @@ function tabPrice(q){
 }
 function viewClients(){
   const cs=S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name));
-  return`<div class="top"><h1 class="pt">Clientes</h1><div class="sp"></div><button class="btn pri" data-act="newclient">${ic('plus')}Nuevo cliente</button></div>
+  return`<div class="top"><h1 class="pt">Clientes</h1><div class="sp"></div><button class="btn" data-act="callopen">${ic('edit')}Apuntar llamada</button><button class="btn pri" data-act="newclient">${ic('plus')}Nuevo cliente</button></div>${callQuick()}
   ${cs.length?promoCard():''}${cs.length?ambassadorsCard():''}${waitCard()}${cs.length?cs.map(c=>{const qs=S.quotes.filter(q=>q.clientId===c.id),n=qs.length,last=qs.filter(q=>q.status==='aceptada').map(q=>q.endDate||q.startDate).filter(Boolean).sort().pop();
     const docs=(c.docs||[]).map((d,i)=>`<div class="drow ${d.exp&&d.exp<todayISO()?'late':''}">${F({l:'Viajero',w:4},`docs.${i}.name`,d.name)}${F({l:'Documento',t:'select',w:2,o:DOC_TYPES},`docs.${i}.type`,d.type||'DNI')}${F({l:'Número',w:3},`docs.${i}.num`,d.num)}${F({l:'Caduca el',t:'date',w:2},`docs.${i}.exp`,d.exp)}<div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="docdel" data-id="${c.id}" data-i="${i}" title="Eliminar">${ic('trash')}</button></div></div>`).join('');
     return`<div class="card item" data-scope="client:${c.id}"><div class="item-h"><div class="item-t"><span class="cn">${esc(c.name||'Sin nombre')}</span> <span class="muted" style="font-weight:400;font-size:12.5px">· ${n} cotización(es)${last?' · último viaje '+fD(last):''}</span></div>
@@ -833,7 +834,7 @@ function viewClients(){
     ${F({l:'Familia / acompañantes',w:6,ph:'Ej.: Pedro, Lucía (6) y Mario (9)'},'family',c.family)}${F({l:'Personajes / parques favoritos',w:6,ph:'Ej.: Frozen, Star Wars'},'favs',c.favs)}
     ${F({l:'Notas (alergias, fechas especiales, preferencias…)',w:7},'notes',c.notes)}${F({l:'Cumpleaños (uno por línea: nombre y fecha)',t:'textarea',w:5,rows:3,ph:'Lucía 14/03/2019\nMario 02/11/2016'},'bdays',c.bdays)}
     ${F({l:'Cómo te conoció',t:'select',w:4,o:[['','—'],...SOURCES.map(x=>[x,x])]},'source',c.source)}${refField(c)}</div>
-    <details class="docs" ${docs?'open':''}><summary>Documentos de los viajeros${(c.docs||[]).length?' ('+c.docs.length+')':''}</summary>${docs}<button class="btn sm" data-act="docadd" data-id="${c.id}">${ic('plus')}Añadir documento</button><div class="hint">Apunta el DNI, pasaporte o ESTA de cada viajero con su fecha de caducidad. Si alguno caduca antes de la vuelta de un viaje reservado, te avisaré en Inicio.</div></details></div>`}).join('')
+    <details class="docs" ${docs?'open':''}><summary>Documentos de los viajeros${(c.docs||[]).length?' ('+c.docs.length+')':''}</summary>${docs}<button class="btn sm" data-act="docadd" data-id="${c.id}">${ic('plus')}Añadir documento</button><div class="hint">Apunta el DNI, pasaporte o ESTA de cada viajero con su fecha de caducidad. Si alguno caduca antes de la vuelta de un viaje reservado, te avisaré en Inicio.</div></details>${callBox(c)}</div>`}).join('')
   :'<div class="empty">Todavía no hay clientes.</div>'}`;
 }
 function viewSettings(){
@@ -853,6 +854,7 @@ function viewSettings(){
     ${F({l:'El precio incluye',t:'textarea',w:6,rows:6},'defaultIncludes',s.defaultIncludes)}${F({l:'El precio no incluye',t:'textarea',w:6,rows:6},'defaultExcludes',s.defaultExcludes)}
     ${F({l:'Forma de pago',t:'textarea',w:6,rows:4},'defaultPayment',s.defaultPayment)}${F({l:'Condiciones',t:'textarea',w:6,rows:4},'defaultConditions',s.defaultConditions)}
   </div></div>
+  ${replyTplCard()}
   <div class="card" style="margin-bottom:18px"><h3>Plantillas de mensajes</h3><p class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.55">Se usan en los botones de WhatsApp y correo. Puedes escribir estas palabras entre llaves y la app las cambia por los datos de cada viaje: <b>{nombre}</b> (nombre del cliente), {cliente}, {viaje}, {destino}, {fechas}, {total}, {pendiente}, {dias} (días que faltan), {referencia}, {importe_pago}, {fecha_pago}, {validez} (fecha hasta la que vale el precio), {cumpleanero}, {agencia} y {firma}. Si borras un texto entero, vuelve el original.</p><div class="grid">
     ${Object.entries(MSG_DEF).map(([k,m])=>F({l:m.l,t:'textarea',w:6,rows:4},'msgs.'+k,msgText(k))).join('')}
   </div></div></div>
@@ -1291,6 +1293,15 @@ main.addEventListener('click',async e=>{
     case'waitofferdone':{const o=offerOf(b.dataset.o);if(o){o.done={...(o.done||{}),['w'+b.dataset.id]:todayISO()};saveSettings();render();renderChrome()}break}
     case'monpdf':{const t=toastBusy('Generando el resumen…');try{const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(monthDoc(monM)).getBlob(res)}catch(err){rej(err)}});t.remove();await saveOrShare(blob,`Resumen de ${monthName(monM)}.pdf`,'application/pdf')}catch(err){t.remove();console.error(err);toast('No se pudo generar el resumen')}break}
     case'monseen':{S.settings.monthSeen=b.dataset.m;saveSettings();if(b.tagName==='A')monM=b.dataset.m;renderChrome();if(b.tagName!=='A')render();break}
+    case'rtpladd':{replyTpls().push({id:uid(),name:'Nueva plantilla',dest:'',text:'¡Hola {nombre}! ✨ '});saveSettings();render();break}
+    case'rtpldel':{if(!confirm('¿Eliminar esta plantilla?'))break;S.settings.replyTpls=replyTpls().filter(t=>t.id!==b.dataset.id);saveSettings();render();break}
+    case'reqcalc':{const it=REQ.items.find(x=>x.id===b.dataset.id);if(!it)break;Object.assign(CALC,{dest:it.dest&&DESTS[it.dest]&&it.dest!=='otro'?it.dest:CALC.dest,...calcFromReq(it),reqId:it.id,open:true});await render();$('#calcbox')?.scrollIntoView({behavior:'smooth',block:'start'});break}
+    case'callopen':{callOpen=!callOpen;if(callOpen&&route().view!=='clients'){go('#/clients');break}render();if(callOpen)setTimeout(()=>$('#callcl')?.focus(),30);break}
+    case'callquick':{let id=$('#callcl').value,tx=$('#calltx').value;if(!id){toast('Elige el cliente');break}if(!String(tx).trim()){toast('Escribe la nota');break}
+      if(id==='__new'){const n=prompt('Nombre del cliente nuevo:');if(!n||!n.trim())break;const c={id:uid(),name:n.trim()};S.clients.push(c);id=c.id}
+      const c=S.clients.find(x=>x.id===id);if(callAdd(c,tx)){callOpen=false;render();toast('Nota guardada en la ficha de '+c.name.split(' ')[0]+' ✨')}break}
+    case'callsave':{const c=S.clients.find(x=>x.id===b.dataset.id),el=$('#call-'+b.dataset.id);if(callAdd(c,el?.value)){render();toast('Nota guardada ✨')}else toast('Escribe la nota');break}
+    case'calldel':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!c||!confirm('¿Eliminar esta nota?'))break;c.calls=(c.calls||[]).filter(n=>n.id!==b.dataset.n);saveClient(c);render();break}
     case'webops':{webOpsPush(true);break}
     case'refthanks':{const c=S.clients.find(x=>x.id===b.dataset.id);if(c){c.refThanked=todayISO();saveClient(c);setTimeout(()=>{render();renderChrome()},b.tagName==='A'?400:0)}break}
     case'offeradd':{offers().unshift({id:uid(),name:'',dest:'',from:'',to:'',bookBy:'',notes:'',done:{}});saveSettings();render();setTimeout(()=>$('[data-scope^="offer:"] input')?.focus(),30);break}
@@ -1715,10 +1726,12 @@ function reqCard(it){
     <div class="rfacts">${when?`<span>📅 ${esc(when)}</span>`:''}${who?`<span>👨‍👩‍👧 ${esc(who)}</span>`:''}${it.hotel?`<span>🏰 ${esc(it.hotel)}</span>`:''}${it.nights&&!dts[1]?`<span>🌙 ${esc(it.nights)}</span>`:''}${it.meals?`<span>🍽️ ${esc(it.meals)}</span>`:''}${it.flights?`<span>✈️ ${esc(it.flights)}</span>`:''}</div>
     <div class="rcontact">${it.email?`<a href="mailto:${esc(it.email)}">✉️ ${esc(it.email)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">📞 ${esc(it.phone)}</a><a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}</div>
     ${st==='nueva'&&it.phone?`<div class="rreply">${REQ.state[it.id]?.replied?`<span class="g">✓ Respondida el ${fD(REQ.state[it.id].replied)}</span> `:''}${reqReplyBtn(it,REQ.state[it.id]?.replied?'Volver a escribir':'Responder: «He recibido tu solicitud»')}</div>`:''}
+    ${reqTplBox(it)}
     <details class="rans"><summary>Ver todas las respuestas</summary>${it.answers.map(([k,a])=>`<div class="ra"><div class="rq">${esc(k)}</div><div>${esc(a)}</div></div>`).join('')}</details>
     ${reqChoose===it.id&&!q?`<div class="rchoose"><b>¿Cómo quieres cotizar?</b><div class="rbtns"><button class="btn pri" data-act="reqibero" data-id="${esc(it.id)}">${ic('upload')}Importar proforma de Iberotours</button><button class="btn" data-act="reqcreate" data-id="${esc(it.id)}">${ic('edit')}Empezar en blanco</button><button class="btn" data-act="reqchoose" data-id="">Cancelar</button></div><div class="hint" style="margin:6px 0 0">Con la proforma, la cotización se rellena sola y la solicitud se archiva.</div></div>`:''}
     <div class="rbtns">${q?`<button class="btn pri" data-act="reqopen" data-id="${esc(qid)}">${ic('doc')}Abrir cotización ${esc(q.ref)}</button><button class="btn" data-act="reqibero" data-id="${esc(it.id)}">${ic('upload')}Importar proforma</button>`:reqChoose===it.id?'':`<button class="btn pri" data-act="reqchoose" data-id="${esc(it.id)}">${ic('plus')}Cotizar</button>`}
       ${st==='archivada'?`<button class="btn" data-act="reqstate" data-st="" data-id="${esc(it.id)}">Recuperar</button>`:`<button class="btn" data-act="reqstate" data-st="archivada" data-id="${esc(it.id)}">Archivar</button>`}
+      <button class="btn" data-act="reqcalc" data-id="${esc(it.id)}">Precio orientativo</button>
       <button class="btn rdel" data-act="reqdel" data-id="${esc(it.id)}">${ic('trash')}Eliminar</button></div>
   </div>`}
 function viewRequests(){
@@ -1729,6 +1742,7 @@ function viewRequests(){
   ${!conf?`<div class="empty">Aquí aparecerán las peticiones de presupuesto que llegan desde los formularios de tu web.<br><br><a class="btn pri" href="#/settings">Conectar mis formularios</a></div>`:''}
   ${REQ.error?`<div class="card" style="border-color:#e3b5b5;background:#fff6f6;margin-bottom:16px">${esc(REQ.error)}</div>`:''}
   ${conf&&REQ.fetchedAt?`<p class="muted" style="margin:-6px 0 16px;font-size:12.5px">Última comprobación: ${new Date(REQ.fetchedAt).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
+  ${calcCard()}
   ${conf&&!act.length&&!REQ.loading?`<div class="empty">No hay solicitudes pendientes.</div>`:''}
   ${act.map(reqCard).join('')}
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
@@ -2052,6 +2066,7 @@ const MSG_DEF={
   oferta:{l:'Oferta para una reserva',t:'¡Hola {nombre}! ✨ Ha salido una promoción para {destino} ({oferta}) y estoy comprobando si se puede aplicar a vuestra reserva. En cuanto lo sepa, te digo. Un abrazo, {firma}'},
   gracias:{l:'Gracias por recomendarme',t:'¡Hola {nombre}! 💛 Quería darte las gracias de corazón por recomendarme a {recomendado}. Ya estoy preparando su viaje con muchísimo cariño. ¡Gracias por confiar en mí! Un abrazo, {firma}'},
   espera:{l:'Lista de espera',t:'¡Hola {nombre}! ✨ Me pediste que te avisara sobre {espera} para {destino} y ya tengo novedades. ¿Te preparo una propuesta sin compromiso? Un abrazo, {firma}'},
+  cuentaweb:{l:'Cuenta atrás (página web)',t:'¡Hola {nombre}! ✨ Os he preparado vuestra cuenta atrás para {destino}: {enlace} ¡Guardadla y ved cómo se acerca la magia! Un abrazo, {firma}'},
   cumple:{l:'Felicitación de cumpleaños',t:'¡Feliz cumpleaños, {cumpleanero}! 🎂✨ Te deseo un día lleno de magia. Un abrazo muy fuerte, {firma} · {agencia}'},
 };
 const msgText=k=>(S.settings.msgs&&has(S.settings.msgs[k]))?S.settings.msgs[k]:MSG_DEF[k].t;
@@ -2133,7 +2148,7 @@ function fillMsg(key,q,extra={}){const cl=q?clientOf(q):extra.client,s=S.setting
   const V={nombre:(cl?.name||'').split(' ')[0]||'',cliente:cl?.name||'',viaje:q?.title||'',destino:q?(q.destination||DESTS[q.dest]?.l||''):(extra.destino||''),
     fechas:q?.startDate?rangeText(q.startDate,q.endDate).toLowerCase():'',total:q?totalText(q):'',pendiente:q?money(ps.pending,q.currency):'',
     dias:q?.startDate?String(Math.max(0,daysBetween(todayISO(),q.startDate))):'',referencia:q?.ref||'',agencia:s.agencyName||'',firma:s.ownerName||s.agencyName||'',
-    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||'',espera:extra.espera||''};
+    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||'',espera:extra.espera||'',enlace:extra.enlace||''};
   return msgText(key).replace(/\{(\w+)\}/g,(m,k)=>V[k]!=null?V[k]:m).replace(/\s+([,.!])/g,'$1').trim()}
 function msgButtons(key,q,extra={}){const cl=q?clientOf(q):extra.client;const txt=fillMsg(key,q,extra);
   const subj=key==='cumple'?'¡Feliz cumpleaños!':key==='gracias'?'¡Gracias por recomendarme!':(q?.title||S.settings.agencyName);
@@ -2173,13 +2188,13 @@ function tabBook(q){
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Lista de tareas<span style="flex:1"></span>
      <button class="btn sm" data-act="taskdefaults">${(q.tasks||[]).length?'Añadir las tareas típicas que falten':'Crear tareas típicas'}</button><button class="btn sm pri" data-act="taskadd">${ic('plus')}Añadir tarea</button></h3>
      ${tasks||'<div class="hint">Sin tareas. «Crear tareas típicas» prepara la lista según el destino y las fechas: restaurantes, documentación, check-in, mensajes…</div>'}</div>
-  ${acc?welcomeCard(q):''}
+  ${acc?welcomeCard(q)+cdCard(q):''}
   <div style="margin-bottom:18px">
    <div class="card"><h3>Documentación de viaje</h3><div class="grid">${F({l:'Localizadores para el cliente (uno por línea; salen en la documentación)',t:'textarea',rows:5,ph:'Hotel Disney: 12345678\nVueling: ABC123\nSeguro: 52M004'},'bookingRefs',q.bookingRefs)}</div>
      <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 12px">PDF para entregar al cliente antes de salir: vuelos, hotel, entradas, restaurantes e itinerario, con los localizadores y tu contacto. Sin precios ni condiciones.</p>
      <button class="btn" data-act="traveldl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="travelshare">${ic('share')}Compartir documentación</button></div>
   </div>
-  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias','espera'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
+  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias','espera','cuentaweb'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
      <div class="hint">Puedes cambiar los textos en Ajustes → Plantillas de mensajes.</div></div>`}
 LIVE.paybox=()=>{const q=S.cur,p=payState(q),cur=q.currency;
   return`<div class="pstat"><div><span>Total del viaje</span><b>${money(p.total,cur)}</b></div><div><span>Pagado</span><b class="g">${money(p.paid,cur)}</b></div><div><span>Pendiente</span><b class="${p.pending>0?'r':'g'}">${money(p.pending,cur)}</b></div></div>
@@ -3660,6 +3675,83 @@ function monthAvisos(){const t=todayISO(),pm=prevMonth();if(+t.slice(8,10)>10||S
 function monthRow(a){return`<div class="av"><div class="avi">📊</div><div class="avt"><b>Tu resumen de ${esc(monthName(a.m))} está listo</b><span>Solicitudes, cotizaciones, reservas, ventas y de dónde vienen tus clientes.</span></div><div class="avw">Este mes</div>
   <div class="avb"><a class="btn sm pri" href="#/agency" data-act="monseen" data-m="${a.m}">Ver resumen</a><button class="btn sm" data-act="monseen" data-m="${a.m}">${ic('check')}Hecho</button></div></div>`}
 document.addEventListener('change',e=>{if(e.target.id==='monm'){monM=e.target.value;render()}});
+
+/* ================= Cuenta atrás para el cliente ================= */
+const CD_BASE='https://magicbysoraya.github.io/cuenta-atras.html';
+function cdLink(q){const cl=clientOf(q),p=new URLSearchParams();const n=(cl?.name||'').split(' ')[0];if(n)p.set('n',n);if(q.startDate)p.set('d',q.startDate);
+  const t=DESTS[q.dest]&&q.dest!=='otro'?DESTS[q.dest].l.split(' · ')[0]:(q.destination||'');if(t)p.set('t',t);if(['dlp','wdw','uor','dcl','dlr'].includes(q.dest))p.set('k',q.dest);return CD_BASE+'?'+p.toString()}
+function cdCard(q){if(!q.startDate||q.startDate<todayISO())return'';const u=cdLink(q),cl=clientOf(q),txt=fillMsg('cuentaweb',q,{enlace:u});
+  return`<div class="card" style="margin-bottom:18px"><h3>Cuenta atrás para el cliente</h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Una página bonita con tu logo y los días, horas y minutos que faltan para su viaje. Se la envías por WhatsApp y la puede guardar en el móvil.</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Enviar por WhatsApp</a>`:''}<button class="btn sm" data-act="copymsg" data-txt="${esc(u)}">${ic('copy')}Copiar enlace</button><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${ic('eye')}Ver la página</a></div></div>`}
+
+/* ================= Notas de llamadas ================= */
+let callOpen=false;
+function callBox(c){const L=(c.calls||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  return`<details class="docs" ${L.length?'open':''}><summary>Notas de llamadas${L.length?' ('+L.length+')':''}</summary>
+  <div style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 10px"><textarea class="in" rows="2" id="call-${c.id}" placeholder="Qué te ha contado: fechas, presupuesto, dudas…" style="flex:1"></textarea><button class="btn sm pri" data-act="callsave" data-id="${c.id}">${ic('plus')}Apuntar</button></div>
+  ${L.map(n=>`<div class="cnote"><div><b>${fD(String(n.at).slice(0,10))}</b> ${esc(String(n.at).slice(11,16))}</div><div style="flex:1;white-space:pre-wrap">${esc(n.text)}</div><button class="ib red" data-act="calldel" data-id="${c.id}" data-n="${n.id}" title="Eliminar">${ic('trash')}</button></div>`).join('')}</details>`}
+function callQuick(){if(!callOpen)return'';const cs=S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  return`<div class="card" style="margin-bottom:18px;border-color:var(--goldL)"><h3>Apuntar una llamada</h3><div class="grid">
+  <label class="fld" style="grid-column:span 5"><span>Cliente</span><select class="in" id="callcl"><option value="">— Elige cliente —</option><option value="__new">+ Cliente nuevo…</option>${cs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+  <label class="fld" style="grid-column:span 7"><span>Qué te ha contado</span><textarea class="in" rows="3" id="calltx" placeholder="Fechas, presupuesto, quiénes viajan, dudas…"></textarea></label></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button class="btn pri" data-act="callquick">${ic('check')}Guardar nota</button><button class="btn" data-act="callopen">Cancelar</button></div></div>`}
+function callAdd(c,text){text=String(text||'').trim();if(!c||!text)return false;const d=new Date();
+  (c.calls=c.calls||[]).push({id:uid(),at:isoD(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),text});saveClient(c);return true}
+
+/* ================= Plantillas de respuestas a solicitudes ================= */
+const REPLY_DEF=[
+  {name:'Necesito un dato más',dest:'',text:'¡Hola {nombre}! ✨ Gracias por tu solicitud para {destino}. Para prepararte la mejor propuesta, ¿me confirmas las edades de los niños y si tenéis flexibilidad en las fechas? Un abrazo, {firma}'},
+  {name:'Precio orientativo',dest:'',text:'¡Hola {nombre}! ✨ Para {destino} con lo que me cuentas, el precio orientativo estaría {precio}. Te preparo ahora la propuesta exacta con disponibilidad real. ¿Te parece bien? Un abrazo, {firma}'},
+  {name:'Hotel Disney o asociado',dest:'dlp',text:'¡Hola {nombre}! ✨ Ya estoy con vuestro viaje a Disneyland Paris. ¿Preferís un hotel Disney (con Horas Mágicas Extra y a pocos minutos de los parques) o un hotel asociado, más económico y con autobús a los parques? Así os preparo la mejor opción. Un abrazo, {firma}'},
+  {name:'Vuelos y documentación',dest:'wdw',text:'¡Hola {nombre}! ✨ Ya estoy con vuestro viaje a Walt Disney World. ¿Queréis que incluya los vuelos desde vuestra ciudad? Recuerda que para Estados Unidos cada viajero necesita pasaporte en vigor y la ESTA aprobada. Un abrazo, {firma}'},
+  {name:'Express Pass',dest:'uor',text:'¡Hola {nombre}! ✨ Ya estoy con vuestro viaje a Universal Orlando. ¿Os interesa que incluya el Express Pass para ahorrar colas en las atracciones? Os lo preparo con y sin, para que comparéis. Un abrazo, {firma}'},
+  {name:'Tipo de camarote',dest:'dcl',text:'¡Hola {nombre}! ✨ Ya estoy con vuestro crucero Disney. ¿Qué tipo de camarote preferís: interior, exterior o con balcón? Así os preparo la propuesta. Un abrazo, {firma}'},
+  {name:'Solo parques o ruta',dest:'dlr',text:'¡Hola {nombre}! ✨ Ya estoy con vuestro viaje a Disneyland California. ¿Queréis solo los parques o combinarlo con algunos días más por California? Un abrazo, {firma}'}];
+const replyTpls=()=>S.settings.replyTpls||(S.settings.replyTpls=REPLY_DEF.map(t=>({id:uid(),...t})));
+const replyOf=id=>replyTpls().find(t=>t.id===id);
+function tplFill(text,V){return String(text||'').replace(/\{(\w+)\}/g,(m,k)=>V[k]!=null&&V[k]!==''?V[k]:k==='precio'?'[precio]':m).replace(/\s+([,.!])/g,'$1').trim()}
+function reqTplBox(it){const L=replyTpls().filter(t=>has(t.text)&&(!t.dest||t.dest===it.dest));if(!L.length||!it.phone)return'';
+  const est=calcEstimate({dest:it.dest,...calcFromReq(it)}),V={nombre:String(it.name||'').split(' ')[0],destino:reqDestName(it),firma:S.settings.ownerName||S.settings.agencyName||'',agencia:S.settings.agencyName||'',precio:est?est.txt:''};
+  return`<details class="rtpl"><summary>Responder con una plantilla</summary><div class="rbtns" style="margin-top:8px">${L.map(t=>`<a class="btn sm wa" href="${esc(waLink(it.phone,tplFill(t.text,V)))}" target="_blank" rel="noopener" data-act="reqreply" data-id="${esc(it.id)}">${ic('chat')}${esc(t.name||'Plantilla')}</a>`).join('')}</div>
+  <div class="hint" style="margin:6px 0 0">Puedes cambiarlas en Ajustes › Plantillas de respuestas.${L.some(t=>/\{precio\}/.test(t.text))&&!est?' Para el precio orientativo, pon tus precios en la calculadora de arriba.':''}</div></details>`}
+function replyTplCard(){const dO=[['','Todas las solicitudes'],...Object.entries(DESTS).filter(([k])=>k!=='otro').map(([k,v])=>[k,v.l])];
+  return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Plantillas de respuestas a solicitudes<span style="flex:1"></span><button class="btn sm pri" data-act="rtpladd">${ic('plus')}Añadir</button></h3>
+  <p class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.55">Salen en cada solicitud (en «Responder con una plantilla») según su destino. Puedes usar {nombre}, {destino}, {precio} (de la calculadora) y {firma}.</p>
+  ${replyTpls().map(t=>`<div class="prow" data-scope="rtpl:${t.id}"><div class="grid">${F({l:'Nombre',w:5},'name',t.name)}${F({l:'Para',t:'select',w:6,o:dO},'dest',t.dest||'')}
+    <div class="fld pdel" style="grid-column:span 1"><button class="ib red" data-act="rtpldel" data-id="${t.id}" title="Eliminar">${ic('trash')}</button></div>${F({l:'Texto',t:'textarea',rows:3,w:12},'text',t.text)}</div></div>`).join('')}</div>`}
+
+/* ================= Calculadora de precio orientativo ================= */
+const CALC={dest:'dlp',ad:2,ch:0,nights:3,reqId:''};
+function calcFromReq(it){const P=reqPeople(it),d=reqTripDates(it);let n=d[1]?daysBetween(d[0],d[1]):parseInt(String(it.nights||'').match(/\d+/)||'',10);
+  return{ad:P.ad||2,ch:(P.kids||0),nights:n>0&&n<60?n:3}}
+function calcHistory(dest){const R=[];for(const q of S.quotes){if(q.dest!==dest||!['enviada','aceptada'].includes(q.status))continue;const n=daysBetween(q.startDate,q.endDate),pp=num(q.adults)+num(q.children);const t=calc(q).total;
+  if(n>0&&pp>0&&t>0&&(q.currency||'EUR')===(S.settings.defaultCurrency||'EUR'))R.push(t/n/pp)}return R.sort((a,b)=>a-b)}
+const cfmt=(n,cur)=>Math.round(n).toLocaleString('es-ES')+' '+(cur==='EUR'?'€':cur);
+function calcEstimate(c){if(!c.dest)return null;const r=(S.settings.rates||{})[c.dest]||{},ad=num(c.ad),ch=num(c.ch),n=num(c.nights),cur=S.settings.defaultCurrency||'EUR';if(!(n>0)||!(ad+ch>0))return null;
+  if(num(r.ad)>0){const tot=n*(ad*num(r.ad)+ch*(num(r.ch)||num(r.ad)));const lo=Math.round(tot*.9/10)*10,hi=Math.round(tot*1.15/10)*10;return{src:'rates',tot,lo,hi,txt:`entre ${cfmt(lo,cur)} y ${cfmt(hi,cur)}`}}
+  const H=calcHistory(c.dest);if(H.length>=2){const pp=ad+ch,lo=Math.round(H[0]*n*pp/10)*10,hi=Math.round(H[H.length-1]*n*pp/10)*10,mid=H[Math.floor(H.length/2)]*n*pp;return{src:'hist',n:H.length,tot:mid,lo,hi,txt:`entre ${cfmt(lo,cur)} y ${cfmt(hi,cur)}`}}
+  return null}
+LIVE.calcres=()=>{const e=calcEstimate(CALC),cur=S.settings.defaultCurrency||'EUR',it=CALC.reqId&&REQ.items.find(x=>x.id===CALC.reqId);
+  if(!e)return`<div class="hint" style="margin:0">Pon tus precios orientativos por persona y noche para ${esc(DESTS[CALC.dest]?.l||'este destino')} (aquí abajo) o, cuando tengas al menos dos cotizaciones enviadas de este destino, la app calculará con ellas.</div>`;
+  const tpl=replyTpls().find(t=>/\{precio\}/.test(t.text)),V={nombre:it?String(it.name||'').split(' ')[0]:'',destino:it?reqDestName(it):(DESTS[CALC.dest]?.l.split(' · ')[0]||''),firma:S.settings.ownerName||S.settings.agencyName||'',precio:e.txt};
+  return`<div class="pstat" style="margin:0"><div><span>Precio orientativo</span><b>${e.txt}</b></div><div><span>Por persona y noche (aprox.)</span><b>${money(e.tot/num(CALC.nights)/(num(CALC.ad)+num(CALC.ch)),cur)}</b></div></div>
+  <div class="hint" style="margin:8px 0 0">${e.src==='rates'?'Calculado con tus precios orientativos (−10 % / +15 %).':`Calculado con tus ${e.n} cotizaciones de este destino (de la más económica a la más cara).`} Es solo orientativo: el precio real depende de fechas y disponibilidad.</div>
+  ${tpl?`<div class="rbtns" style="margin-top:8px">${it&&it.phone?`<a class="btn sm wa" href="${esc(waLink(it.phone,tplFill(tpl.text,V)))}" target="_blank" rel="noopener" data-act="reqreply" data-id="${esc(it.id)}">${ic('chat')}Enviar a ${esc(String(it.name||'').split(' ')[0])}</a>`:''}<button class="btn sm" data-act="copymsg" data-txt="${esc(tplFill(tpl.text,V))}">${ic('copy')}Copiar mensaje</button></div>`:''}`};
+function calcCard(){const dO=Object.entries(DESTS).filter(([k])=>k!=='otro').map(([k,v])=>[k,v.l]),r=(S.settings.rates||{})[CALC.dest]||{},it=CALC.reqId&&REQ.items.find(x=>x.id===CALC.reqId);
+  return`<details class="card calc" id="calcbox" style="margin-bottom:18px" ${CALC.open?'open':''}><summary style="cursor:pointer;font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:700;color:var(--bur)">Calculadora de precio orientativo</summary>
+  ${it?`<div class="hint" style="margin:8px 0 0">Para la solicitud de <b>${esc(it.name||'')}</b>.</div>`:''}
+  <div class="grid" style="margin-top:10px">
+    <label class="fld" style="grid-column:span 4"><span>Destino</span><select class="in" data-calc="dest">${dO.map(([k,l])=>`<option value="${k}" ${k===CALC.dest?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    <label class="fld" style="grid-column:span 2"><span>Adultos</span><input class="in" type="number" min="0" data-calc="ad" value="${CALC.ad}"></label>
+    <label class="fld" style="grid-column:span 2"><span>Niños</span><input class="in" type="number" min="0" data-calc="ch" value="${CALC.ch}"></label>
+    <label class="fld" style="grid-column:span 2"><span>Noches</span><input class="in" type="number" min="1" data-calc="nights" value="${CALC.nights}"></label></div>
+  <div data-live="calcres" style="margin-top:12px">${LIVE.calcres()}</div>
+  <div class="grid" data-scope="settings" style="margin-top:12px">${F({l:'Tu precio orientativo por adulto y noche',t:'number',w:6},`rates.${CALC.dest}.ad`,r.ad)}${F({l:'Por niño y noche (si es distinto)',t:'number',w:6},`rates.${CALC.dest}.ch`,r.ch)}</div>
+  <div class="hint" style="margin:6px 0 0">Pon un precio medio que te sirva de referencia (paquete con hotel y entradas). Se guarda para cada destino.</div></details>`}
+document.addEventListener('input',e=>{const k=e.target.dataset?.calc;if(k||/^rates\./.test(e.target.dataset?.b||'')){if(k)CALC[k]=k==='dest'?e.target.value:num(e.target.value);const box=$('[data-live="calcres"]');if(box)box.innerHTML=LIVE.calcres()}});
+document.addEventListener('change',e=>{if(e.target.dataset?.calc==='dest'){CALC.dest=e.target.value;CALC.open=true;render()}});
+document.addEventListener('toggle',e=>{if(e.target.id==='calcbox')CALC.open=e.target.open},true);
 
 /* ================= Arranque ================= */
 (async function init(){
