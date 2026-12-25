@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.15';
+const APP_V='3.16';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -1303,6 +1303,11 @@ main.addEventListener('click',async e=>{
     case'callsave':{const c=S.clients.find(x=>x.id===b.dataset.id),el=$('#call-'+b.dataset.id);if(callAdd(c,el?.value)){render();toast('Nota guardada ✨')}else toast('Escribe la nota');break}
     case'calldel':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!c||!confirm('¿Eliminar esta nota?'))break;c.calls=(c.calls||[]).filter(n=>n.id!==b.dataset.n);saveClient(c);render();break}
     case'dlpfichas':{const n=dlpAddFichas();render();toast(n?`He añadido ${n} fichas. Revísalas y añade una foto a cada una ✨`:'Ya tienes todas las fichas');break}
+    case'annivq':{const src=S.quotes.find(x=>x.id===b.dataset.q);if(!src)break;src.flags=src.flags||{};src.flags[b.dataset.f]=true;src.updatedAt=Date.now();await DB.put('quotes',clone(src));
+      const nq=newQuote();Object.assign(nq,{clientId:src.clientId,dest:src.dest,destination:src.destination,adults:src.adults,children:src.children,title:'Nuevo viaje a '+(src.destination||DESTS[src.dest]?.l||'Disney'),internalNotes:'Propuesta por el aniversario del viaje '+src.ref});
+      S.quotes.push(nq);await DB.put('quotes',clone(nq));toast('He creado una cotización nueva para este cliente ✨');go(`#/q/${nq.id}/general`);break}
+    case'nltest':nlPost(true);break;
+    case'nlsend':nlPost(false);break;
     case'webops':{webOpsPush(true);break}
     case'refthanks':{const c=S.clients.find(x=>x.id===b.dataset.id);if(c){c.refThanked=todayISO();saveClient(c);setTimeout(()=>{render();renderChrome()},b.tagName==='A'?400:0)}break}
     case'offeradd':{offers().unshift({id:uid(),name:'',dest:'',from:'',to:'',bookBy:'',notes:'',done:{}});saveSettings();render();setTimeout(()=>$('[data-scope^="offer:"] input')?.focus(),30);break}
@@ -1666,7 +1671,7 @@ async function reqFetch(silent){
     if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Respuesta no válida del buzón');
     const items=[];(d.hojas||[]).forEach(h=>items.push(...reqNorm(h)));
     items.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
-    REQ.items=items.filter(it=>REQ.state[it.id]?.st!=='eliminada');REQ.scriptV=d.version||1;REQ.seg=!!d.seguimiento;if(d.opiniones&&typeof opImport==='function')opImport(d.opiniones);REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
+    REQ.items=items.filter(it=>REQ.state[it.id]?.st!=='eliminada');REQ.scriptV=d.version||1;REQ.seg=!!d.seguimiento;REQ.boletin=d.boletin||null;REQ.subs=d.suscriptores!=null?d.suscriptores:null;if(d.opiniones&&typeof opImport==='function')opImport(d.opiniones);REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
     if(route().view==='requests')render();if(!silent)toast(reqNew()?`${reqNew()} solicitud(es) nueva(s) ✨`:'Solicitudes al día');return true}
   catch(err){REQ.loading=false;REQ.error=err.message&&!/fetch|load|network|json/i.test(err.message)?err.message:'No se pudo conectar con el buzón de Google. Revisa la conexión a Internet y la URL.';
     if(route().view==='requests')render();if(!silent)toast(REQ.error,5000);return false}}
@@ -1743,13 +1748,14 @@ function viewRequests(){
   ${!conf?`<div class="empty">Aquí aparecerán las peticiones de presupuesto que llegan desde los formularios de tu web.<br><br><a class="btn pri" href="#/settings">Conectar mis formularios</a></div>`:''}
   ${REQ.error?`<div class="card" style="border-color:#e3b5b5;background:#fff6f6;margin-bottom:16px">${esc(REQ.error)}</div>`:''}
   ${conf&&REQ.fetchedAt?`<p class="muted" style="margin:-6px 0 16px;font-size:12.5px">Última comprobación: ${new Date(REQ.fetchedAt).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
+  ${nlCard()}
   ${calcCard()}
   ${conf&&!act.length&&!REQ.loading?`<div class="empty">No hay solicitudes pendientes.</div>`:''}
   ${act.map(reqCard).join('')}
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 8)
+function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 9)
    - Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
      y se las entrega a la app solo si la clave coincide. Escribe la columna "Estado"
      de esas hojas cuando cambias el estado desde la app.
@@ -1764,6 +1770,8 @@ function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con
    - Emails automáticos tras las guías: a los 3 días un consejo y a los 7 días la
      invitación a pedir presupuesto, solo a quien aceptó recibir novedades y con
      enlace para darse de baja. Para activarlos, ejecuta una vez la función "autorizar".
+   - Boletín: envía desde la app un email a quien aceptó recibir novedades (poco a poco,
+     para no pasar el límite diario de Gmail) y te da las estadísticas de tu web.
    - Formularios de presupuesto de la web: guarda cada solicitud en la hoja
      "Magic by Soraya | Presupuesto web · (destino)", envía al cliente un email de
      confirmación y te avisa a ti.
@@ -1781,6 +1789,7 @@ function doGet(e) {
   if (p.accion === 'info') return salida(infoNube());
   if (p.accion === 'datos') return datosNube();
   if (p.accion === 'opinion') return salida(formOpinion());
+  if (p.accion === 'estadisticas') return salida(estadisticasWeb(String(p.mes || '')));
   const hojas = [];
   const archivos = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains 'Presupuesto'");
   while (archivos.hasNext()) {
@@ -1801,13 +1810,13 @@ function doGet(e) {
         estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, version: 8, hojas: hojas, opiniones: leerOpiniones(), seguimiento: seguimientoActivo() });
+  return salida({ ok: true, version: 9, hojas: hojas, opiniones: leerOpiniones(), seguimiento: seguimientoActivo(), boletin: resumenBoletin(estadoBoletin()), suscriptores: suscriptores().length });
 }
 /* ---- Copia de los datos de la app en Google Drive ---- */
 function carpeta() { const it = DriveApp.getFoldersByName(CARPETA); return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA); }
 function propiedades() { return PropertiesService.getScriptProperties(); }
 function infoNube() { const pr = propiedades();
-  return { ok: true, version: 8, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
+  return { ok: true, version: 9, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
 function datosNube() { const it = carpeta().getFilesByName('datos-actuales.json');
   if (!it.hasNext()) return salida({ ok: false, error: 'vacio' });
   return ContentService.createTextOutput(it.next().getBlob().getDataAsString()).setMimeType(ContentService.MimeType.JSON); }
@@ -1820,6 +1829,7 @@ function doPost(e) {
   if (b && b.tipo === 'presupuesto') return presupuestoWeb(b);
   if (!CLAVE || b.k !== CLAVE) return salida({ ok: false, error: 'clave' });
   if (b.accion === 'opiniones-web') return publicarOpiniones(b);
+  if (b.accion === 'boletin') return boletin(b);
   const pr = propiedades(), lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     const actual = Number(pr.getProperty('ts') || 0);
@@ -1896,6 +1906,94 @@ function seguimientoGuias() {
       enviados++;
     }
   });
+  enviarBoletin();
+}
+function suscriptores() {
+  const pr = propiedades(), id = pr.getProperty('hojaGuias'), m = {}; if (!id) return [];
+  let ss; try { ss = SpreadsheetApp.openById(id); } catch (x) { return []; }
+  ss.getSheets().forEach(function (h) {
+    const v = h.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) {
+      const email = String(v[i][3] || '').trim().toLowerCase();
+      if (/^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$/.test(email) && /^s/i.test(String(v[i][7] || ''))) m[email] = String(v[i][2] || '').trim();
+    }
+  });
+  const all = pr.getProperties();
+  return Object.keys(m).filter(function (e) { return !all['baja_' + huella(e)]; }).map(function (e) { return { email: e, nombre: m[e] }; });
+}
+function estadoBoletin() { try { return JSON.parse(propiedades().getProperty('boletin') || 'null'); } catch (x) { return null; } }
+function resumenBoletin(c) { return c ? { asunto: c.asunto, total: c.total, enviados: c.enviados, fecha: c.fecha, fin: c.fin } : null; }
+function boletin(b) {
+  const asunto = limpio(b.asunto, 150), texto = String(b.texto || '').replace(/\\r/g, '').trim().slice(0, 3500);
+  const enlace = /^https:\\/\\/[^\\s"<>]+$/.test(String(b.enlace || '').trim()) ? String(b.enlace).trim().slice(0, 300) : '';
+  const c = { asunto: asunto, texto: texto, boton: enlace ? (limpio(b.boton, 40) || 'Más información').toUpperCase() : '', enlace: enlace };
+  if (!asunto || !texto) return salida({ ok: false, error: 'datos' });
+  if (b.prueba) { correoBoletin(c, Session.getEffectiveUser().getEmail(), 'Soraya', true); return salida({ ok: true, prueba: true }); }
+  const actual = estadoBoletin();
+  if (actual && !actual.fin) return salida({ ok: false, error: 'enviando', boletin: resumenBoletin(actual) });
+  const pr = propiedades(), all = pr.getProperties();
+  Object.keys(all).forEach(function (k) { if (/^bol\\d/.test(k)) pr.deleteProperty(k); });
+  c.id = String(Date.now()); c.total = suscriptores().length; c.enviados = 0; c.fin = '';
+  c.fecha = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  pr.setProperty('boletin', JSON.stringify(c));
+  enviarBoletin();
+  return salida({ ok: true, boletin: resumenBoletin(estadoBoletin()) });
+}
+function enviarBoletin() {
+  const pr = propiedades(), c = estadoBoletin(); if (!c || c.fin) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
+  try {
+    const L = suscriptores(), all = pr.getProperties(), max = Math.min(60, MailApp.getRemainingDailyQuota() - 15);
+    let n = 0, pend = 0, hechos = 0;
+    L.forEach(function (s) {
+      const k = 'bol' + c.id + '_' + huella(s.email);
+      if (all[k]) { hechos++; return; }
+      if (n >= max) { pend++; return; }
+      try { correoBoletin(c, s.email, s.nombre, false); pr.setProperty(k, '1'); hechos++; } catch (x) { pr.setProperty(k, 'error'); }
+      n++;
+    });
+    c.enviados = hechos; c.total = hechos + pend;
+    if (!pend) c.fin = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    pr.setProperty('boletin', JSON.stringify(c));
+  } finally { lock.releaseLock(); }
+}
+function correoBoletin(c, email, nombre, prueba) {
+  const t = c.texto.replace(/\\{nombre\\}/g, nombre || '');
+  const par = html(t).split(/\\n{2,}/).map(function (p) { return '<p>' + p.replace(/\\n/g, '<br>') + '</p>'; }).join('');
+  const hola = '<p style="font-family:Georgia,serif;color:#74072A;font-size:24px;margin:0 0 14px">' + (nombre ? '¡Hola, ' + html(nombre) + '!' : '¡Hola!') + '</p>';
+  MailApp.sendEmail({ to: email, name: 'Magic by Soraya', subject: (prueba ? '[Prueba] ' : '') + c.asunto,
+    htmlBody: marcoCorreo(hola + par + (c.enlace ? boton(html(c.boton), html(c.enlace)) : ''), email),
+    body: (nombre ? 'Hola ' + nombre + ':' : 'Hola:') + '\\n\\n' + t + (c.enlace ? '\\n\\n' + c.boton + ': ' + c.enlace : '') +
+      '\\n\\nUn abrazo mágico,\\nSoraya · Magic by Soraya\\n\\nSi no quieres recibir más emails: ' + enlaceBaja(email) });
+}
+function estadisticasWeb(mes) {
+  if (!/^\\d{4}-\\d{2}$/.test(mes)) return { ok: false, error: 'datos' };
+  const pr = propiedades(), tz = Session.getScriptTimeZone();
+  const delMes = function (d) { return d instanceof Date && Utilities.formatDate(d, tz, 'yyyy-MM') === mes; };
+  const guias = {}, emailsGuia = {}, presupuestos = {}, emailsPres = {};
+  const id = pr.getProperty('hojaGuias');
+  if (id) { try { SpreadsheetApp.openById(id).getSheets().forEach(function (h) {
+    const v = h.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) if (delMes(v[i][0])) {
+      const g = String(v[i][4] || h.getName()); guias[g] = (guias[g] || 0) + 1;
+      const e = String(v[i][3] || '').trim().toLowerCase(); if (e) emailsGuia[e] = 1;
+    }
+  }); } catch (x) {} }
+  Object.keys(DESTINOS).forEach(function (k) {
+    const hid = pr.getProperty('hojaWeb_' + k); if (!hid) return;
+    try {
+      const v = SpreadsheetApp.openById(hid).getSheets()[0].getDataRange().getValues(); if (!v.length) return;
+      const ce = v[0].map(String).findIndex(function (c) { return /^(e-?mail|correo)/i.test(c); });
+      for (let i = 1; i < v.length; i++) {
+        if (ce >= 0) { const e = String(v[i][ce] || '').trim().toLowerCase(); if (e) emailsPres[e] = 1; }
+        if (delMes(v[i][0])) presupuestos[DESTINOS[k]] = (presupuestos[DESTINOS[k]] || 0) + 1;
+      }
+    } catch (x) {}
+  });
+  const sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); };
+  return { ok: true, mes: mes, guias: guias, totalGuias: sum(guias), presupuestos: presupuestos, totalPresupuestos: sum(presupuestos),
+    personasGuia: Object.keys(emailsGuia).length, convertidos: Object.keys(emailsGuia).filter(function (e) { return emailsPres[e]; }).length,
+    suscriptores: suscriptores().length };
 }
 function guiaClave(nombre) { for (const k in GUIAS) if (GUIAS[k].nombre === nombre) return k; return ''; }
 function marcoCorreo(cuerpo, email) {
@@ -2134,7 +2232,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=8?'✓ Código de Google al día (versión 8)'+(REQ.seg?' · emails automáticos de las guías activados':' · para activar los emails automáticos de las guías, ejecuta una vez la función «autorizar» en Google'):'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto, las opiniones de tu web y los emails automáticos de las guías'}</span>`:''}</div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=9?'✓ Código de Google al día (versión 9)'+(REQ.seg?' · emails automáticos de las guías activados':' · para activar los emails automáticos de las guías, ejecuta una vez la función «autorizar» en Google'):'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto, las opiniones de tu web, los emails automáticos de las guías, el boletín y las estadísticas de tu web'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
@@ -2148,7 +2246,7 @@ const MSG_DEF={
   cuenta:{l:'Cuenta atrás',t:'¡Hola {nombre}! 🏰✨ ¡Solo faltan {dias} días para vuestro viaje a {destino}! Ya queda menos para vivir la magia. Si necesitáis cualquier cosa, aquí estoy. {firma}'},
   buenviaje:{l:'Buen viaje',t:'¡Hola {nombre}! ✨ Ya empieza vuestra aventura en {destino}. ¡Que disfrutéis muchísimo de la magia! Estoy disponible por WhatsApp durante todo el viaje. {firma}'},
   vuelta:{l:'Bienvenida y opinión',t:'¡Hola {nombre}! 🏡 Espero que hayáis vuelto encantados de {destino}. Me encantaría saber qué tal ha ido todo y, si os apetece, que me dejéis vuestra opinión. ¡Gracias por confiar en mí! {firma}'},
-  aniversario:{l:'Un año de vuestro viaje',t:'¡Hola {nombre}! 🥹✨ Ya ha pasado un año desde vuestro viaje a {destino}. ¡Qué recuerdos! Si os apetece volver a vivir la magia, estaré encantada de prepararos algo especial. Un abrazo, {firma}'},
+  aniversario:{l:'Aniversario del viaje',t:'¡Hola {nombre}! 🥹✨ ¿Sabes qué día es hoy? Hace {anos} estabais disfrutando de vuestro viaje a {destino}. ¡Qué recuerdos! Si os apetece volver a vivir la magia, estaré encantada de prepararos algo especial. Un abrazo, {firma}'},
   reencuentro:{l:'Volver a viajar (clientes que hace tiempo que no viajan)',t:'¡Hola {nombre}! ✨ ¡Cuánto tiempo! ¿Os apetece volver a vivir la magia Disney? Hay novedades muy bonitas y, si quieres, te preparo una propuesta sin compromiso. Un abrazo, {firma}'},
   recibida:{l:'Solicitud recibida',t:'¡Hola {nombre}! ✨ Gracias por escribirme. He recibido tu solicitud para {destino} y ya estoy preparando vuestra propuesta. En cuanto la tenga, te la envío. Un abrazo, {firma}'},
   promo:{l:'Promoción',t:'¡Hola {nombre}! ✨ Tengo una promoción muy especial para {destino} que creo que os va a encantar. ¿Te cuento los detalles? Un abrazo, {firma}'},
@@ -2157,6 +2255,7 @@ const MSG_DEF={
   gracias:{l:'Gracias por recomendarme',t:'¡Hola {nombre}! 💛 Quería darte las gracias de corazón por recomendarme a {recomendado}. Ya estoy preparando su viaje con muchísimo cariño. ¡Gracias por confiar en mí! Un abrazo, {firma}'},
   espera:{l:'Lista de espera',t:'¡Hola {nombre}! ✨ Me pediste que te avisara sobre {espera} para {destino} y ya tengo novedades. ¿Te preparo una propuesta sin compromiso? Un abrazo, {firma}'},
   cuentaweb:{l:'Cuenta atrás (página web)',t:'¡Hola {nombre}! ✨ Os he preparado vuestra cuenta atrás para {destino}: {enlace} ¡Guardadla y ved cómo se acerca la magia! Un abrazo, {firma}'},
+  tareasweb:{l:'Lista de tareas (página web)',t:'¡Hola {nombre}! ✨ Os he preparado una lista con todo lo que tenéis que hacer antes de vuestro viaje a {destino}, con la fecha de cada cosa: {enlace} Id marcando lo que hagáis y si tenéis cualquier duda, me decís. Un abrazo, {firma}'},
   cumple:{l:'Felicitación de cumpleaños',t:'¡Feliz cumpleaños, {cumpleanero}! 🎂✨ Te deseo un día lleno de magia. Un abrazo muy fuerte, {firma} · {agencia}'},
 };
 const msgText=k=>(S.settings.msgs&&has(S.settings.msgs[k]))?S.settings.msgs[k]:MSG_DEF[k].t;
@@ -2238,7 +2337,7 @@ function fillMsg(key,q,extra={}){const cl=q?clientOf(q):extra.client,s=S.setting
   const V={nombre:(cl?.name||'').split(' ')[0]||'',cliente:cl?.name||'',viaje:q?.title||'',destino:q?(q.destination||DESTS[q.dest]?.l||''):(extra.destino||''),
     fechas:q?.startDate?rangeText(q.startDate,q.endDate).toLowerCase():'',total:q?totalText(q):'',pendiente:q?money(ps.pending,q.currency):'',
     dias:q?.startDate?String(Math.max(0,daysBetween(todayISO(),q.startDate))):'',referencia:q?.ref||'',agencia:s.agencyName||'',firma:s.ownerName||s.agencyName||'',
-    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||'',espera:extra.espera||'',enlace:extra.enlace||''};
+    importe_pago:pay&&q?money(num(pay.amount),q.currency):'',fecha_pago:pay?.due?fDlong(pay.due,{day:'numeric',month:'long'}):'',validez:q?.validUntil?fDlong(q.validUntil,{day:'numeric',month:'long'}):'',cumpleanero:extra.who||'',recomendado:extra.who||'',oferta:extra.oferta||'',espera:extra.espera||'',enlace:extra.enlace||'',anos:extra.anos||'un año'};
   return msgText(key).replace(/\{(\w+)\}/g,(m,k)=>V[k]!=null?V[k]:m).replace(/\s+([,.!])/g,'$1').trim()}
 function msgButtons(key,q,extra={}){const cl=q?clientOf(q):extra.client;const txt=fillMsg(key,q,extra);
   const subj=key==='cumple'?'¡Feliz cumpleaños!':key==='gracias'?'¡Gracias por recomendarme!':(q?.title||S.settings.agencyName);
@@ -2284,7 +2383,7 @@ function tabBook(q){
      <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 12px">PDF para entregar al cliente antes de salir: vuelos, hotel, entradas, restaurantes e itinerario, con los localizadores y tu contacto. Sin precios ni condiciones.</p>
      <button class="btn" data-act="traveldl">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="travelshare">${ic('share')}Compartir documentación</button></div>
   </div>
-  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias','espera','cuentaweb'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
+  <div class="card"><h3>Mensajes al cliente</h3>${clientOf(q)?Object.keys(MSG_DEF).filter(k=>!['cumple','reencuentro','recibida','promo','oferta','gracias','espera','cuentaweb','tareasweb'].includes(k)).map(k=>`<div class="mrow"><b>${esc(MSG_DEF[k].l)}</b><div class="mbtns">${msgButtons(k,q)}</div></div>`).join(''):'<div class="hint">Elige primero el cliente en «Datos generales».</div>'}
      <div class="hint">Puedes cambiar los textos en Ajustes → Plantillas de mensajes.</div></div>`}
 LIVE.paybox=()=>{const q=S.cur,p=payState(q),cur=q.currency;
   return`<div class="pstat"><div><span>Total del viaje</span><b>${money(p.total,cur)}</b></div><div><span>Pagado</span><b class="g">${money(p.paid,cur)}</b></div><div><span>Pendiente</span><b class="${p.pending>0?'r':'g'}">${money(p.pending,cur)}</b></div></div>
@@ -2316,10 +2415,11 @@ function avisos(){const t=todayISO(),L=[];
     if(q.status!=='aceptada')continue;
     if(q.startDate&&q.startDate>t){const n=daysBetween(t,q.startDate);const m=CD_DAYS.find(m=>n<=m+3);if(m&&!f['cd'+m])L.push({k:'cd',q,m,due:addDays(q.startDate,-m)});
       const cl=clientOf(q),end=q.endDate||q.startDate;(cl?.docs||[]).forEach(d=>{if(d.exp&&d.exp<=end)L.push({k:'doc',q,c:cl,d,due:d.exp<t?d.exp:addDays(q.startDate,-90)<t?t:addDays(q.startDate,-90)})})}
-    const end=q.endDate||q.startDate;if(end&&!f.anniv){const an=addDays(end,365);if(an<=addDays(t,7)&&an>=addDays(t,-14))L.push({k:'anniv',q,due:an})}}
+    const end=q.endDate||q.startDate;if(end)for(let y=1;y<=15;y++){const an=(+end.slice(0,4)+y)+end.slice(4),fl=y===1?'anniv':'anniv'+y;if(an>addDays(t,7))break;if(!f[fl]&&an>=addDays(t,-14))L.push({k:'anniv',q,y,fl,due:an})}}
   for(const c of S.clients)parseBdays(c).forEach(b=>{const n=nextBday(b);if(n.iso<=addDays(t,14))L.push({k:'bday',c,b,due:n.iso,age:n.age})});
   return L.sort((a,b)=>a.due.localeCompare(b.due))}
 const FOLLOW_DAYS=3,CD_DAYS=[7,30,100];
+const annivTxt=y=>y>1?(['','','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez'][y]||y)+' años':'un año';
 const DOC_TYPES=['DNI','Pasaporte','ESTA','Otro'];
 const SOURCES=['Instagram','Recomendación','Facebook','TikTok','Google / web','Cliente que repite','Otro'];
 const avisoUrgent=()=>avisos().filter(a=>a.due<=todayISO()).length;
@@ -2341,7 +2441,7 @@ function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='follow')return`<div class="av"><div class="avi">💌</div><div class="avt"><b>Propuesta sin respuesta: «${esc(q.title)}»</b><span>${esc(cl||'Sin cliente')} · <a href="#/q/${q.id}/general">${esc(q.ref)}</a> · enviada el ${fD(a.sa)}. Escríbele para saber qué le ha parecido.</span></div><div class="avw">Hace ${daysBetween(a.sa,t)} días</div><div class="avb">${waBtn('seguimiento','follow','Escribir')}${okBtn('follow')}</div></div>`;
   if(a.k==='expire')return`<div class="av ${cls}"><div class="avi">⏳</div><div class="avt"><b>Caduca el precio de «${esc(q.title)}»</b><span>${esc(cl||'Sin cliente')} · <a href="#/q/${q.id}/general">${esc(q.ref)}</a> · válido hasta el ${fDlong(q.validUntil,{day:'numeric',month:'long'})}. Avisa al cliente o revisa el precio y cambia la fecha en «Datos generales».</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb">${waBtn('caduca','expire','Avisar')}${okBtn('expire')}</div></div>`;
   if(a.k==='cd')return`<div class="av"><div class="avi">🏰</div><div class="avt"><b>Cuenta atrás: ¡faltan ${a.m} días!</b>${head}</div><div class="avw">${(n=>n===1?'Falta 1 día':'Faltan '+n+' días')(daysBetween(t,q.startDate))}</div><div class="avb">${waBtn('cuenta','cd'+a.m)}${okBtn('cd'+a.m)}</div></div>`;
-  if(a.k==='anniv')return`<div class="av"><div class="avi">🥹</div><div class="avt"><b>Un año del viaje a ${esc(q.destination||q.title)}</b>${head}</div><div class="avw">${a.due===t?'Hoy':fDlong(a.due,{day:'numeric',month:'long'})}</div><div class="avb">${waBtn('aniversario','anniv')}${okBtn('anniv')}</div></div>`;
+  if(a.k==='anniv'){const ys=annivTxt(a.y),cq=clientOf(q),txt=fillMsg('aniversario',q,{anos:ys});return`<div class="av"><div class="avi">🥹</div><div class="avt"><b>${ys.replace(/^./,c=>c.toUpperCase())} del viaje a ${esc(q.destination||q.title)}</b>${head}<span>Un mensaje cariñoso hoy es la mejor forma de que piensen en repetir.</span></div><div class="avw">${a.due===t?'Hoy':fDlong(a.due,{day:'numeric',month:'long'})}</div><div class="avb">${cq?`<a class="btn sm wa" href="${esc(waLink(cq.phone,txt))}" target="_blank" rel="noopener" data-act="msgsent" data-k="aniversario" data-q="${q.id}" data-f="${a.fl}">${ic('chat')}WhatsApp</a>`:''}<button class="btn sm" data-act="annivq" data-q="${q.id}" data-f="${a.fl}">${ic('plus')}Preparar propuesta</button>${okBtn(a.fl)}</div></div>`}
   if(a.k==='doc')return`<div class="av ${a.d.exp<t?'late':cls}"><div class="avi">🛂</div><div class="avt"><b>${esc(a.d.type||'Documento')} de ${esc(a.d.name||a.c.name)} ${a.d.exp<t?'caducado':'caduca'} el ${fD(a.d.exp)}</b><span>${esc(cl)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · el viaje termina el ${fD(q.endDate||q.startDate)}. Tiene que renovarlo antes de viajar.</span></div><div class="avw">${a.d.exp<t?'Caducado':'Revisar'}</div><div class="avb"><a class="btn sm" href="#/clients">Ver cliente</a></div></div>`;
   if(a.k==='pay'){const txt=fillMsg('pago',q,{pay:a.x});return`<div class="av ${cls}"><div class="avi">💶</div><div class="avt"><b>Pago del cliente: ${money(num(a.x.amount),q.currency)} · ${esc(a.x.concept||'Pago')}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
     <div class="avb"><button class="btn sm pri" data-act="avpaid" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Pagado</button><a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Recordar</a></div></div>`}
@@ -3746,7 +3846,7 @@ function monthCard(){const t=todayISO().slice(0,7),ms=[];let m=t;for(let i=0;i<1
     ${tile('Solicitudes de presupuesto',a.pres,cmp(a.pres,b.pres))}${tile('Guías descargadas',a.guias,cmp(a.guias,b.guias))}${tile('Cotizaciones enviadas',a.sent,cmp(a.sent,b.sent))}
     ${tile('Reservas cerradas',a.acc,cmp(a.acc,b.acc))}${tile('Conversión',a.conv==null?'—':a.conv+' %',null)}${tile('Ventas',fmtCur(a.sales)||'—',null)}
     ${tile('Tu beneficio previsto',fmtCur(a.profit)||'—',null)}${tile('Comisiones cobradas',fmtCur(a.cobr)||'—',null)}${tile('Viajes realizados',a.trips,null)}</div>
-  <div class="hint" style="margin-top:10px"><b>Clientes nuevos:</b> ${a.newCl} · <b>De dónde vienen las reservas:</b> ${list(a.src)} · <b>Destinos:</b> ${list(a.dst)}</div></div>`}
+  <div class="hint" style="margin-top:10px"><b>Clientes nuevos:</b> ${a.newCl} · <b>De dónde vienen las reservas:</b> ${list(a.src)} · <b>Destinos:</b> ${list(a.dst)}</div>${webStatsHtml(monM)}</div>`}
 function monthDoc(m){const a=monthStats(m),b=monthStats(prevMonth(m)),s=S.settings,logo=s.logo||ASSETS.logoH;
   const row=(l,v,p)=>[{text:l,fontSize:9.5},{text:String(v),bold:true,fontSize:10,alignment:'right'},{text:p==null?'':String(p),fontSize:8.5,color:PC.muted,alignment:'right'}];
   const list=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`${k} (${v})`).join(' · ')||'—';
@@ -3761,6 +3861,7 @@ function monthDoc(m){const a=monthStats(m),b=monthStats(prevMonth(m)),s=S.settin
         row('Tu beneficio previsto',fmtCur(a.profit)||'—',fmtCur(b.profit)||'—'),row('Comisiones cobradas',fmtCur(a.cobr)||'—',fmtCur(b.cobr)||'—'),row('Viajes realizados',a.trips,b.trips),row('Clientes nuevos',a.newCl,b.newCl)]},
         layout:{hLineWidth:(i,n)=>i===0||i===n.table.body.length?0:.5,vLineWidth:()=>0,hLineColor:()=>PC.line,paddingTop:()=>6,paddingBottom:()=>6,paddingLeft:()=>0,paddingRight:()=>4}},
       secTitle('02','De dónde vienen'),{text:[{text:'Reservas por origen del cliente: ',bold:true},list(a.src)]},{text:[{text:'Reservas por destino: ',bold:true},list(a.dst)],margin:[0,6,0,0]},
+      ...(WEBST[m]&&WEBST[m].ok?[secTitle('03','Tu web'),{ul:[`Guías descargadas: ${WEBST[m].totalGuias}${WEBST[m].totalGuias?' ('+wsList(WEBST[m].guias)+')':''}`,`Solicitudes desde los cuestionarios: ${WEBST[m].totalPresupuestos}${WEBST[m].totalPresupuestos?' ('+wsList(WEBST[m].presupuestos)+')':''}`,...(WEBST[m].personasGuia?[`Personas que pidieron una guía y ya han pedido presupuesto: ${WEBST[m].convertidos} de ${WEBST[m].personasGuia} (${Math.round(WEBST[m].convertidos/WEBST[m].personasGuia*100)} %)`]:[]),`Suscriptores en total: ${WEBST[m].suscriptores}`]}]:[]),
       {text:'Resumen generado por tu Cotizador Magic by Soraya el '+fD(todayISO())+'.',fontSize:7.5,color:PC.muted,italics:true,margin:[0,24,0,0]}]}}
 function monthAvisos(){const t=todayISO(),pm=prevMonth();if(+t.slice(8,10)>10||S.settings.monthSeen===pm)return[];return[{k:'month',m:pm,due:t}]}
 function monthRow(a){return`<div class="av"><div class="avi">📊</div><div class="avt"><b>Tu resumen de ${esc(monthName(a.m))} está listo</b><span>Solicitudes, cotizaciones, reservas, ventas y de dónde vienen tus clientes.</span></div><div class="avw">Este mes</div>
@@ -3772,9 +3873,12 @@ const CD_BASE='https://magicbysoraya.github.io/cuenta-atras.html';
 function cdLink(q){const cl=clientOf(q),p=new URLSearchParams();const n=(cl?.name||'').split(' ')[0];if(n)p.set('n',n);if(q.startDate)p.set('d',q.startDate);
   const t=DESTS[q.dest]&&q.dest!=='otro'?DESTS[q.dest].l.split(' · ')[0]:(q.destination||'');if(t)p.set('t',t);if(['dlp','wdw','uor','dcl','dlr'].includes(q.dest))p.set('k',q.dest);return CD_BASE+'?'+p.toString()}
 function cdCard(q){if(!q.startDate||q.startDate<todayISO())return'';const u=cdLink(q),cl=clientOf(q),txt=fillMsg('cuentaweb',q,{enlace:u});
-  return`<div class="card" style="margin-bottom:18px"><h3>Cuenta atrás para el cliente</h3>
+  return`<div class="card" style="margin-bottom:18px"><h3>Cuenta atrás y tareas para el cliente</h3>
   <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Una página bonita con tu logo y los días, horas y minutos que faltan para su viaje. Se la envías por WhatsApp y la puede guardar en el móvil.</p>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">${cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Enviar por WhatsApp</a>`:''}<button class="btn sm" data-act="copymsg" data-txt="${esc(u)}">${ic('copy')}Copiar enlace</button><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${ic('eye')}Ver la página</a></div></div>`}
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Enviar por WhatsApp</a>`:''}<button class="btn sm" data-act="copymsg" data-txt="${esc(u)}">${ic('copy')}Copiar enlace</button><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${ic('eye')}Ver la página</a></div>
+  <h3 style="margin-top:18px">Lista de tareas para el cliente</h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Lo que tiene que hacer antes del viaje (documentación, seguro, check-in, maleta…) con la fecha límite de cada cosa. Lo va marcando en su móvil y se le queda guardado.</p>
+  ${(()=>{const u2=tdLink(q),t2=fillMsg('tareasweb',q,{enlace:u2});return`<div style="display:flex;gap:6px;flex-wrap:wrap">${cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,t2))}" target="_blank" rel="noopener">${ic('chat')}Enviar por WhatsApp</a>`:''}<button class="btn sm" data-act="copymsg" data-txt="${esc(u2)}">${ic('copy')}Copiar enlace</button><a class="btn sm" href="${esc(u2)}" target="_blank" rel="noopener">${ic('eye')}Ver la página</a></div>`})()}</div>`}
 
 /* ================= Notas de llamadas ================= */
 let callOpen=false;
@@ -3869,6 +3973,47 @@ const DLP_HOTELS=[
    description:'Cabañas con cocina en un bosque cercano a los parques. Perfecto para familias grandes o grupos que viajan en coche.'}];
 function dlpMissing(){return DLP_HOTELS.filter(h=>!S.gallery.some(g=>g.kind==='hotel'&&galNorm(g.name)===galNorm(h.name)))}
 function dlpAddFichas(){const M=dlpMissing();M.forEach(h=>S.gallery.push({id:uid(),kind:'hotel',img:'',dest:'dlp',...h}));galSave();return M.length}
+
+/* ================= Boletín para tus suscriptores ================= */
+const nl=()=>S.settings.newsletter||(S.settings.newsletter={asunto:'',texto:'',boton:'',enlace:''});
+let nlBusy=false,nlOpen=false;
+function nlCard(){const s=S.settings;if(!s.formsUrl||!s.formsKey)return'';const n=nl(),b=REQ.boletin,sub=REQ.subs;
+  const st=b?(b.fin?`Último boletín: «${esc(b.asunto)}», enviado a ${b.enviados} persona${b.enviados===1?'':'s'} el ${fD(b.fecha)}.`
+    :`Enviando «${esc(b.asunto)}»: ${b.enviados} de ${b.total}. Gmail solo deja enviar unos 100 emails al día, así que el resto sale solo en los próximos días.`):'';
+  return`<details class="card" id="nlbox" style="margin-bottom:18px" ${nlOpen?'open':''}><summary style="cursor:pointer;list-style:none"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">Boletín para tus suscriptores<span class="muted" style="font-size:12.5px;font-family:Montserrat,sans-serif;font-weight:400">${sub!=null?`· ${sub} persona${sub===1?'':'s'}`:''}</span><span style="flex:1"></span><span class="btn sm">${nlOpen?'Cerrar':'Escribir boletín'}</span></h3></summary>
+  <p class="muted" style="margin:12px 0;font-size:13px;line-height:1.55">Ofertas, fechas de apertura de reservas, eventos de temporada… Se envía por email, con tu diseño, a quien pidió una guía en tu web y aceptó recibir novedades. Cada email lleva su enlace para darse de baja. Puedes escribir {nombre} y se cambia por el nombre de cada persona.</p>
+  <div class="grid" data-scope="settings">${F({l:'Asunto',w:12,ph:'Ej.: Ya se puede reservar Navidad en Disneyland París'},'newsletter.asunto',n.asunto)}${F({l:'Texto (deja una línea en blanco entre párrafos)',t:'textarea',rows:8,w:12},'newsletter.texto',n.texto)}
+    ${F({l:'Texto del botón (opcional)',w:4,ph:'Pedir presupuesto'},'newsletter.boton',n.boton)}${F({l:'Enlace del botón (opcional)',w:8,ph:'https://magicbysoraya.github.io/#presupuesto-paris'},'newsletter.enlace',n.enlace)}</div>
+  ${st?`<div class="hint" style="margin:12px 0 0">${st}</div>`:''}
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" data-act="nltest" ${nlBusy?'disabled':''}>${ic('mail')}Enviarme una prueba</button><button class="btn sm pri" data-act="nlsend" ${nlBusy||(b&&!b.fin)?'disabled':''}>${nlBusy?'<span class="spin"></span>Enviando…':ic('share')+'Enviar a mis suscriptores'}</button></div></details>`}
+document.addEventListener('toggle',e=>{if(e.target.id==='nlbox'){nlOpen=e.target.open;const b=e.target.querySelector('summary .btn');if(b)b.textContent=nlOpen?'Cerrar':'Escribir boletín'}},true);
+async function nlPost(prueba){const s=S.settings,n=nl();
+  if(REQ.scriptV&&REQ.scriptV<9){toast('Para enviar boletines, actualiza el código de Google a la versión 9 (Ajustes › Solicitudes)',6000);return}
+  if(!has(n.asunto)||!has(n.texto)){toast('Escribe el asunto y el texto del boletín');return}
+  if(has(n.enlace)&&!/^https:\/\/\S+$/.test(n.enlace.trim())){toast('El enlace del botón tiene que empezar por https://');return}
+  if(!prueba&&!confirm(`¿Enviar «${n.asunto}» a ${REQ.subs!=null?REQ.subs+' suscriptor'+(REQ.subs===1?'':'es'):'tus suscriptores'}? Una vez enviado no se puede deshacer.`))return;
+  nlBusy=true;render();
+  try{const r=await fetch(s.formsUrl.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:s.formsKey.trim(),accion:'boletin',prueba,asunto:n.asunto,texto:n.texto,boton:n.boton,enlace:(n.enlace||'').trim()})});const d=await r.json();
+    if(!d.ok){if(d.boletin)REQ.boletin=d.boletin;throw new Error(d.error==='clave'?'la clave no coincide':d.error==='enviando'?'todavía se está enviando el boletín anterior':d.error==='datos'?'faltan el asunto o el texto':d.error||'error')}
+    if(d.prueba)toast('Te he enviado la prueba a tu email ✨');
+    else if(d.boletin){REQ.boletin=d.boletin;toast(d.boletin.fin?`Boletín enviado a ${d.boletin.enviados} persona${d.boletin.enviados===1?'':'s'} ✨`:`Enviados ${d.boletin.enviados} de ${d.boletin.total}. El resto sale solo en los próximos días.`,6000)}
+    else toast('Tu código de Google es antiguo: cópialo de nuevo (versión 9) en Ajustes › Solicitudes',6000)}
+  catch(e){toast('No se pudo enviar: '+(e.message||e),6000)}finally{nlBusy=false;render()}}
+
+/* ================= Estadísticas de la web (resumen mensual) ================= */
+const WEBST={};
+function webStatsLoad(m){const s=S.settings;if(!s.formsUrl||!s.formsKey||WEBST[m]||(REQ.scriptV&&REQ.scriptV<9))return;WEBST[m]={loading:true};
+  fetch(syncUrl('&accion=estadisticas&mes='+m),{cache:'no-store'}).then(r=>r.json()).then(d=>{WEBST[m]=d&&d.ok?d:{error:d&&d.error||'old'}}).catch(()=>{WEBST[m]={error:'red'}}).finally(()=>{if(location.hash.startsWith('#/agency'))render()})}
+const wsList=o=>Object.entries(o||{}).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`${k} (${v})`).join(' · ');
+function webStatsHtml(m){const w=WEBST[m];if(!S.settings.formsUrl)return'';setTimeout(()=>webStatsLoad(m),0);
+  if(!w||w.loading)return`<div class="hint" style="margin-top:8px"><b>Tu web:</b> cargando estadísticas…</div>`;
+  if(!w.ok)return REQ.scriptV&&REQ.scriptV<9?`<div class="hint" style="margin-top:8px"><b>Tu web:</b> actualiza el código de Google a la versión 9 para ver aquí las estadísticas de tu web.</div>`:'';
+  const pct=w.personasGuia?Math.round(w.convertidos/w.personasGuia*100):null;
+  return`<div class="hint" style="margin-top:8px;line-height:1.6"><b>Tu web este mes:</b> ${w.totalGuias} guía${w.totalGuias===1?'':'s'} descargada${w.totalGuias===1?'':'s'}${w.totalGuias?' ('+esc(wsList(w.guias))+')':''} · ${w.totalPresupuestos} solicitud${w.totalPresupuestos===1?'':'es'} desde los cuestionarios${w.totalPresupuestos?' ('+esc(wsList(w.presupuestos))+')':''}${w.personasGuia?` · <b>${w.convertidos} de ${w.personasGuia}</b> personas que pidieron una guía ya han pedido presupuesto (${pct} %)`:''} · ${w.suscriptores} suscriptor${w.suscriptores===1?'':'es'} en total</div>`}
+
+/* ================= Lista de tareas online para el cliente ================= */
+const TD_BASE='https://magicbysoraya.github.io/tareas.html';
+const tdLink=q=>TD_BASE+cdLink(q).slice(CD_BASE.length);
 
 /* ================= Arranque ================= */
 (async function init(){
