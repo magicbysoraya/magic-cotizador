@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.14';
+const APP_V='3.15';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -491,7 +491,7 @@ const SECTIONS={
    title:(it,i)=>`Vuelo ${i+1}${(it.origin||it.destination)?' · <em>'+esc(it.origin||'?')+' → '+esc(it.destination||'?')+'</em>':''}`},
  hotels:{label:'Alojamiento',one:'Alojamiento',priced:true,fields:[
    {k:'name',l:'Hotel',t:'text',w:6,ph:'Ej.: Disney\'s Hotel New York – The Art of Marvel'},{k:'hotelType',l:'Tipo',t:'select',w:3,o:[['',''],['Hotel Disney','Hotel Disney'],['Hotel asociado','Hotel asociado'],['Hotel externo','Hotel externo'],['Camarote crucero','Camarote crucero'],['Apartamento / villa','Apartamento / villa']]},
-   {k:'category',l:'Categoría',t:'select',w:3,o:[['',''],['Value','Value'],['Moderate','Moderate'],['Deluxe','Deluxe'],['Deluxe Villa','Deluxe Villa'],['3 estrellas','3 estrellas'],['4 estrellas','4 estrellas'],['5 estrellas','5 estrellas']]},
+   {k:'category',l:'Categoría',t:'select',w:3,o:[['',''],['Value','Value'],['Moderate','Moderate'],['Deluxe','Deluxe'],['Deluxe Villa','Deluxe Villa'],['2 estrellas','2 estrellas'],['3 estrellas','3 estrellas'],['4 estrellas','4 estrellas'],['5 estrellas','5 estrellas']]},
    {k:'checkIn',l:'Entrada',t:'date',w:3},{k:'checkOut',l:'Salida',t:'date',w:3},{k:'_n',l:'Noches',t:'live',live:'nights',w:2},{k:'regime',l:'Régimen',t:'select',w:4,o:REGIMES},
    {k:'room',l:'Habitación(es)',t:'text',w:6,ph:'Ej.: 1 habitación estándar (2 adultos + 2 niños)'},{k:'city',l:'Zona',t:'text',w:6,ph:'Ej.: Disney Village'},
    {k:'perks',l:'Ventajas incluidas',t:'text',w:9,ph:'Ej.: Horas Mágicas Extra, transporte a los parques…'},{k:'image',l:'Foto',t:'image',w:3,rowspan:2},
@@ -1302,6 +1302,7 @@ main.addEventListener('click',async e=>{
       const c=S.clients.find(x=>x.id===id);if(callAdd(c,tx)){callOpen=false;render();toast('Nota guardada en la ficha de '+c.name.split(' ')[0]+' ✨')}break}
     case'callsave':{const c=S.clients.find(x=>x.id===b.dataset.id),el=$('#call-'+b.dataset.id);if(callAdd(c,el?.value)){render();toast('Nota guardada ✨')}else toast('Escribe la nota');break}
     case'calldel':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!c||!confirm('¿Eliminar esta nota?'))break;c.calls=(c.calls||[]).filter(n=>n.id!==b.dataset.n);saveClient(c);render();break}
+    case'dlpfichas':{const n=dlpAddFichas();render();toast(n?`He añadido ${n} fichas. Revísalas y añade una foto a cada una ✨`:'Ya tienes todas las fichas');break}
     case'webops':{webOpsPush(true);break}
     case'refthanks':{const c=S.clients.find(x=>x.id===b.dataset.id);if(c){c.refThanked=todayISO();saveClient(c);setTimeout(()=>{render();renderChrome()},b.tagName==='A'?400:0)}break}
     case'offeradd':{offers().unshift({id:uid(),name:'',dest:'',from:'',to:'',bookBy:'',notes:'',done:{}});saveSettings();render();setTimeout(()=>$('[data-scope^="offer:"] input')?.focus(),30);break}
@@ -1591,8 +1592,8 @@ function quoteFromIberotours(r,base){
    las hojas de respuestas de los formularios. La URL y la clave se guardan solo en este
    dispositivo (Ajustes), nunca en el código publicado. */
 const REQ={items:[],fetchedAt:'',state:{},pending:{},scriptV:0,loading:false,error:''};
-async function reqLoad(){const r=await DB.get('meta','requests');if(r)Object.assign(REQ,{items:(r.value.items||[]).filter(it=>(r.value.state||{})[it.id]?.st!=='eliminada'),fetchedAt:r.value.fetchedAt||'',state:r.value.state||{},pending:r.value.pending||{},scriptV:r.value.scriptV||0})}
-function reqSave(){return DB.put('meta',{key:'requests',value:{items:REQ.items,fetchedAt:REQ.fetchedAt,state:REQ.state,pending:REQ.pending,scriptV:REQ.scriptV}})}
+async function reqLoad(){const r=await DB.get('meta','requests');if(r)Object.assign(REQ,{items:(r.value.items||[]).filter(it=>(r.value.state||{})[it.id]?.st!=='eliminada'),fetchedAt:r.value.fetchedAt||'',state:r.value.state||{},pending:r.value.pending||{},scriptV:r.value.scriptV||0,seg:!!r.value.seg})}
+function reqSave(){return DB.put('meta',{key:'requests',value:{items:REQ.items,fetchedAt:REQ.fetchedAt,state:REQ.state,pending:REQ.pending,scriptV:REQ.scriptV,seg:REQ.seg}})}
 const reqSt=it=>REQ.state[it.id]?.st||'nueva';
 const reqNew=()=>REQ.items.filter(it=>reqSt(it)==='nueva'&&!REQ.state[it.id]&&(!it.sheetState||REQ_PAT.nueva[0].test(it.sheetState))).length;
 /* Estados que la app escribe en la columna «Estado» de la hoja. Si la columna tiene un desplegable,
@@ -1665,7 +1666,7 @@ async function reqFetch(silent){
     if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Respuesta no válida del buzón');
     const items=[];(d.hojas||[]).forEach(h=>items.push(...reqNorm(h)));
     items.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
-    REQ.items=items.filter(it=>REQ.state[it.id]?.st!=='eliminada');REQ.scriptV=d.version||1;if(d.opiniones&&typeof opImport==='function')opImport(d.opiniones);REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
+    REQ.items=items.filter(it=>REQ.state[it.id]?.st!=='eliminada');REQ.scriptV=d.version||1;REQ.seg=!!d.seguimiento;if(d.opiniones&&typeof opImport==='function')opImport(d.opiniones);REQ.fetchedAt=new Date().toISOString();await reqSave();reqFlush();REQ.loading=false;renderChrome();
     if(route().view==='requests')render();if(!silent)toast(reqNew()?`${reqNew()} solicitud(es) nueva(s) ✨`:'Solicitudes al día');return true}
   catch(err){REQ.loading=false;REQ.error=err.message&&!/fetch|load|network|json/i.test(err.message)?err.message:'No se pudo conectar con el buzón de Google. Revisa la conexión a Internet y la URL.';
     if(route().view==='requests')render();if(!silent)toast(REQ.error,5000);return false}}
@@ -1748,7 +1749,7 @@ function viewRequests(){
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 7)
+function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 8)
    - Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
      y se las entrega a la app solo si la clave coincide. Escribe la columna "Estado"
      de esas hojas cuando cambias el estado desde la app.
@@ -1760,6 +1761,9 @@ function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con
      la guía por email desde tu Gmail. También te avisa a ti con un email.
    - Opiniones de la web: guarda las opiniones que marcas en la app para publicar
      y se las da a tu web (solo esas: texto, nombre o inicial, destino y estrellas).
+   - Emails automáticos tras las guías: a los 3 días un consejo y a los 7 días la
+     invitación a pedir presupuesto, solo a quien aceptó recibir novedades y con
+     enlace para darse de baja. Para activarlos, ejecuta una vez la función "autorizar".
    - Formularios de presupuesto de la web: guarda cada solicitud en la hoja
      "Magic by Soraya | Presupuesto web · (destino)", envía al cliente un email de
      confirmación y te avisa a ti.
@@ -1770,6 +1774,7 @@ const CARPETA = 'Magic Cotizador (copias)';
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  if (p.accion === 'baja') return bajaEmail(p);
   if (p.accion === 'opiniones-web') return salida({ ok: true, opiniones: JSON.parse(propiedades().getProperty('opinionesWeb') || '[]') });
   if (!CLAVE || p.k !== CLAVE) return salida({ ok: false, error: 'clave' });
   if (p.accion === 'estado') return marcarEstado(p);
@@ -1796,13 +1801,13 @@ function doGet(e) {
         estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, version: 7, hojas: hojas, opiniones: leerOpiniones() });
+  return salida({ ok: true, version: 8, hojas: hojas, opiniones: leerOpiniones(), seguimiento: seguimientoActivo() });
 }
 /* ---- Copia de los datos de la app en Google Drive ---- */
 function carpeta() { const it = DriveApp.getFoldersByName(CARPETA); return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA); }
 function propiedades() { return PropertiesService.getScriptProperties(); }
 function infoNube() { const pr = propiedades();
-  return { ok: true, version: 7, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
+  return { ok: true, version: 8, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
 function datosNube() { const it = carpeta().getFilesByName('datos-actuales.json');
   if (!it.hasNext()) return salida({ ok: false, error: 'vacio' });
   return ContentService.createTextOutput(it.next().getBlob().getDataAsString()).setMimeType(ContentService.MimeType.JSON); }
@@ -1833,12 +1838,97 @@ function doPost(e) {
 const WEB = 'https://magicbysoraya.github.io/';
 const WHATSAPP = 'https://wa.me/34675884719';
 const GUIAS = {
-  paris: { nombre: 'Disneyland París', pdf: 'guias/guia-disneyland-paris-2027.pdf' },
-  wdw: { nombre: 'Walt Disney World', pdf: 'guias/guia-walt-disney-world-2027.pdf' },
-  california: { nombre: 'Disneyland California', pdf: 'guias/guia-disneyland-california-2027.pdf' }
+  paris: { nombre: 'Disneyland París', pdf: 'guias/guia-disneyland-paris-2027.pdf', form: 'paris', viaje: 'tu viaje a Disneyland París',
+    consejo: 'Si podéis, evitad los fines de semana y los puentes de España y Francia: entre semana hay muchas menos colas. Y llegad a la apertura del parque, porque la primera hora es la más tranquila del día.' },
+  wdw: { nombre: 'Walt Disney World', pdf: 'guias/guia-walt-disney-world-2027.pdf', form: 'wdw', viaje: 'tu viaje a Walt Disney World',
+    consejo: 'Aprovechad el jet lag: los primeros días os despertaréis temprano, así que es el momento perfecto para llegar a la apertura de Magic Kingdom. Y en verano, piscina del hotel a mediodía y vuelta al parque por la tarde.' },
+  california: { nombre: 'Disneyland California', pdf: 'guias/guia-disneyland-california-2027.pdf', form: 'california', viaje: 'tu viaje a Disneyland California',
+    consejo: 'Los dos parques están uno frente al otro, así que con una entrada que permita cambiar de parque el mismo día podéis aprovechar mucho mejor el tiempo. Llegad a la apertura y guardad energía para los espectáculos de la noche.' },
+  universal: { nombre: 'Universal Orlando', pdf: 'guias/guia-universal-orlando-2027.pdf', form: 'universal', viaje: 'tu viaje a Universal Orlando',
+    consejo: 'Si sois fans de Harry Potter, elegid una entrada que permita visitar varios parques el mismo día: así podréis subir al Expreso de Hogwarts, que une los dos parques clásicos. Y llevad lo mínimo: en muchas montañas rusas hay que dejar las bolsas en taquillas.' },
+  crucero: { nombre: 'Crucero Disney', pdf: 'guias/guia-crucero-disney-2027.pdf', form: 'crucero', viaje: 'tu crucero Disney',
+    consejo: 'Si el crucero sale desde Florida, llegad al menos un día antes del embarque: un retraso en el vuelo podría haceros perder el barco. Y llevad el bañador en el equipaje de mano, porque las maletas llegan al camarote por la tarde.' }
 };
 const CAB_GUIAS = ['Marca temporal', 'Estado', 'Nombre', 'Correo electrónico', 'Guía', 'WhatsApp', '¿Cuándo os gustaría viajar?', 'Acepta recibir novedades'];
-function autorizar() { MailApp.getRemainingDailyQuota(); Logger.log('Permisos concedidos. Ya puedes cerrar esta ventana.'); }
+function autorizar() {
+  MailApp.getRemainingDailyQuota();
+  if (!seguimientoActivo()) ScriptApp.newTrigger('seguimientoGuias').timeBased().everyDays(1).atHour(10).create();
+  Logger.log('Permisos concedidos y emails automáticos activados. Ya puedes cerrar esta ventana.');
+}
+function seguimientoActivo() {
+  try { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'seguimientoGuias'; }); } catch (x) { return false; }
+}
+function huella(t) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t)).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 24);
+}
+function enlaceBaja(email) {
+  let u = ''; try { u = ScriptApp.getService().getUrl() || ''; } catch (x) { u = ''; }
+  if (!u) return 'mailto:' + Session.getEffectiveUser().getEmail() + '?subject=Baja';
+  return u + '?accion=baja&e=' + encodeURIComponent(email) + '&t=' + huella('baja|' + email + '|' + CLAVE).slice(0, 16);
+}
+function bajaEmail(p) {
+  const email = String(p.e || '').trim().toLowerCase(), ok = email && p.t === huella('baja|' + email + '|' + CLAVE).slice(0, 16);
+  if (ok) propiedades().setProperty('baja_' + huella(email), Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'));
+  const t = ok ? 'Listo: no volverás a recibir emails automáticos de Magic by Soraya.' : 'Este enlace no es válido. Si quieres darte de baja, responde a cualquiera de mis emails.';
+  return HtmlService.createHtmlOutput('<div style="font-family:Georgia,serif;max-width:480px;margin:60px auto;padding:30px;text-align:center;color:#74072A;background:#FBF6EF;border-radius:18px"><div style="font-size:26px;letter-spacing:5px">MAGIC</div><div style="font-size:11px;letter-spacing:3px;color:#C19A5B;margin-bottom:22px">BY SORAYA</div><p style="font-family:Helvetica,Arial,sans-serif;color:#3a2a24;font-size:16px;line-height:1.5">' + t + '</p></div>').setTitle('Magic by Soraya');
+}
+function seguimientoGuias() {
+  const pr = propiedades(), id = pr.getProperty('hojaGuias'); if (!id) return;
+  let ss; try { ss = SpreadsheetApp.openById(id); } catch (x) { return; }
+  const ahora = new Date(), activos = /^(en preparaci|enviado|aceptado|rechazado)/i; let enviados = 0;
+  ss.getSheets().forEach(function (h) {
+    const v = h.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) {
+      if (enviados >= 40 || MailApp.getRemainingDailyQuota() < 10) return;
+      const f = v[i][0], estado = String(v[i][1] || ''), nombre = String(v[i][2] || '').trim(), email = String(v[i][3] || '').trim().toLowerCase(), guia = String(v[i][4] || ''), acepta = String(v[i][7] || '');
+      if (!(f instanceof Date) || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$/.test(email) || activos.test(estado) || !/^s/i.test(acepta)) continue;
+      const dias = Math.floor((ahora - f) / 864e5); if (dias < 3 || dias > 21) continue;
+      if (pr.getProperty('baja_' + huella(email))) continue;
+      const k = guiaClave(guia); if (!k) continue;
+      const clave = 'seg_' + huella(email + '|' + k), prev = String(pr.getProperty(clave) || '0|').split('|'), etapa = Number(prev[0]), hace = prev[1] ? Math.floor((ahora - new Date(prev[1].slice(0, 4) + '-' + prev[1].slice(4, 6) + '-' + prev[1].slice(6, 8))) / 864e5) : 99;
+      let paso = 0;
+      if (etapa < 1) paso = 1; else if (etapa < 2 && dias >= 7 && hace >= 3) paso = 2;
+      if (!paso) continue;
+      if (paso === 2 && pr.getProperty('seg2_' + huella(email))) { pr.setProperty(clave, '2|' + Utilities.formatDate(ahora, 'UTC', 'yyyyMMdd')); continue; }
+      try { enviarSeguimiento(paso, nombre, email, k); } catch (x) { continue; }
+      pr.setProperty(clave, paso + '|' + Utilities.formatDate(ahora, 'UTC', 'yyyyMMdd'));
+      if (paso === 2) pr.setProperty('seg2_' + huella(email), '1');
+      enviados++;
+    }
+  });
+}
+function guiaClave(nombre) { for (const k in GUIAS) if (GUIAS[k].nombre === nombre) return k; return ''; }
+function marcoCorreo(cuerpo, email) {
+  return '<div style="background:#FBF6EF;padding:28px 14px;font-family:Helvetica,Arial,sans-serif;color:#3a2a24">' +
+    '<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #ecdcc4">' +
+    '<div style="background:#74072A;padding:26px 20px;text-align:center"><div style="font-family:Georgia,serif;color:#FBF6EF;font-size:28px;letter-spacing:6px">MAGIC</div>' +
+    '<div style="color:#E3C58E;font-size:11px;letter-spacing:4px;margin-top:4px">BY SORAYA · VIAJES A DESTINOS DISNEY</div></div>' +
+    '<div style="padding:28px 26px;font-size:15px;line-height:1.6">' + cuerpo +
+    '<p style="margin-top:22px">Un abrazo mágico,<br><span style="font-family:Georgia,serif;color:#74072A;font-size:20px">Soraya</span><br><span style="color:#8a7a70;font-size:13px">Magic by Soraya · <a href="https://instagram.com/magicbysoraya" style="color:#8a7a70">@magicbysoraya</a></span></p></div>' +
+    '<div style="background:#f6ede1;padding:14px 22px;font-size:11.5px;color:#8a7a70;line-height:1.5">Recibes este email porque pediste una guía en <a href="' + WEB + '" style="color:#8a7a70">magicbysoraya.github.io</a> y aceptaste recibir novedades. Si no quieres recibir más, <a href="' + enlaceBaja(email) + '" style="color:#8a7a70">date de baja aquí</a>.</div>' +
+    '</div></div>';
+}
+function boton(texto, enlace) { return '<p style="text-align:center;margin:24px 0"><a href="' + enlace + '" style="background:#74072A;color:#FBF6EF;text-decoration:none;padding:14px 26px;border-radius:30px;font-weight:bold;letter-spacing:1px;display:inline-block">' + texto + '</a></p>'; }
+function enviarSeguimiento(paso, nombre, email, k) {
+  const g = GUIAS[k], hola = '<p style="font-family:Georgia,serif;color:#74072A;font-size:24px;margin:0 0 14px">¡Hola, ' + html(nombre) + '!</p>';
+  const baja = '\\n\\nSi no quieres recibir más emails: ' + enlaceBaja(email);
+  if (paso === 1) {
+    MailApp.sendEmail({ to: email, name: 'Magic by Soraya', subject: nombre + ', un consejo para ' + g.viaje,
+      htmlBody: marcoCorreo(hola + '<p>¿Has podido echarle un ojo a mi guía de <b>' + html(g.nombre) + '</b>? Hoy quiero contarte uno de mis consejos favoritos:</p>' +
+        '<div style="background:#FBF6EF;border-left:4px solid #C19A5B;padding:14px 16px;border-radius:8px;margin:16px 0">' + html(g.consejo) + '</div>' +
+        '<p>Si tienes cualquier duda sobre tu viaje, responde a este email y te contesto yo personalmente.</p>' + boton('VOLVER A VER LA GUÍA', WEB + g.pdf), email),
+      body: 'Hola ' + nombre + ':\\n\\n¿Has podido echarle un ojo a mi guía de ' + g.nombre + '? Hoy quiero contarte uno de mis consejos favoritos:\\n\\n' + g.consejo +
+        '\\n\\nSi tienes cualquier duda sobre tu viaje, responde a este email y te contesto yo personalmente.\\n\\nLa guía: ' + WEB + g.pdf + '\\n\\nUn abrazo mágico,\\nSoraya · Magic by Soraya' + baja });
+  } else {
+    const form = WEB + '#presupuesto-' + g.form;
+    MailApp.sendEmail({ to: email, name: 'Magic by Soraya', subject: '¿Te preparo un presupuesto para ' + g.viaje + '?',
+      htmlBody: marcoCorreo(hola + '<p>Hace unos días descargaste mi guía de <b>' + html(g.nombre) + '</b>. Si estáis pensando en viajar, me encantaría ayudaros.</p>' +
+        '<p>Puedo prepararos un <b>presupuesto personalizado y sin compromiso</b>, con hotel, entradas, vuelos y todo lo que necesitéis. Solo tienes que rellenar este cuestionario, se tarda un par de minutos:</p>' +
+        boton('PEDIR MI PRESUPUESTO', form) + '<p>Y si lo prefieres, escríbeme por <a href="' + WHATSAPP + '" style="color:#74072A;font-weight:bold">WhatsApp</a> o responde a este email.</p>', email),
+      body: 'Hola ' + nombre + ':\\n\\nHace unos días descargaste mi guía de ' + g.nombre + '. Si estáis pensando en viajar, me encantaría ayudaros.\\n\\nPuedo prepararos un presupuesto personalizado y sin compromiso, con hotel, entradas, vuelos y todo lo que necesitéis. Pídelo aquí: ' + form +
+        '\\n\\nY si lo prefieres, escríbeme por WhatsApp (' + WHATSAPP + ') o responde a este email.\\n\\nUn abrazo mágico,\\nSoraya · Magic by Soraya' + baja });
+  }
+}
 function guiaPedida(b) {
   if (b.web) return salida({ ok: true });
   const g = GUIAS[b.guia], nombre = limpio(b.nombre, 80), email = limpio(b.email, 120).toLowerCase();
@@ -2044,7 +2134,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=7?'✓ Código de Google al día (versión 7)':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto y las opiniones de tu web'}</span>`:''}</div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=8?'✓ Código de Google al día (versión 8)'+(REQ.seg?' · emails automáticos de las guías activados':' · para activar los emails automáticos de las guías, ejecuta una vez la función «autorizar» en Google'):'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto, las opiniones de tu web y los emails automáticos de las guías'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
@@ -2448,6 +2538,7 @@ function viewGallery(){
   <p class="muted" style="margin:-8px 0 18px;line-height:1.55"><b>Fichas de hoteles:</b> completa los datos de cada hotel (ventajas, zona, a favor y en contra…). Al escribir ese hotel en una cotización, la app rellena sola los datos que falten, y la comparativa de opciones usa los «a favor» y «a tener en cuenta».</p>
   ${Object.entries(GAL_KINDS).map(([k,l])=>{const L=S.gallery.filter(g=>g.kind===k).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const miss=galUsedNames(k);
     return`<div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${l} <span class="muted" style="font-size:13px;font-family:Montserrat,sans-serif;font-weight:400">· ${L.length}</span><span style="flex:1"></span><button class="btn sm pri" data-act="galadd" data-kind="${k}">${ic('plus')}Añadir</button></h3>
+    ${k==='hotel'&&dlpMissing().length?`<div class="hint" style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" data-act="dlpfichas">${ic('plus')}Añadir las fichas de los hoteles Disney de París</button><span>Se añaden rellenas con información general para que las revises y completes.</span></div>`:''}
     ${L.length&&k==='hotel'?L.map(hotelFichaCard).join(''):L.length?`<div class="galgrid">${L.map(g=>`<div class="gcard" data-scope="gal:${g.id}">${imgField('img',g.img,true)}
       <div class="gname">${k==='cover'?`<select data-b="name" class="in">${destOpts.map(d=>`<option ${d===g.name?'selected':''}>${esc(d)}</option>`).join('')}</select>`:`<input class="in" data-b="name" value="${esc(g.name)}" placeholder="Nombre tal como aparece en las cotizaciones">`}
       <button class="ib red" data-act="galdel" data-id="${g.id}" title="Eliminar">${ic('trash')}</button></div></div>`).join('')}</div>`:`<div class="hint" style="margin:0 0 6px">Todavía no hay ${l.toLowerCase()} en la galería.</div>`}
@@ -3553,9 +3644,9 @@ async function webOpsPush(manual){const s=S.settings;if(!s.formsUrl||!s.formsKey
 document.addEventListener('change',e=>{if(/^testis\.\d+\.(web|ok)$/.test(e.target.dataset?.b||'')){clearTimeout(webOpsT);webOpsT=setTimeout(()=>{render();webOpsPush()},300)}});
 
 /* ================= Fichas de hoteles ================= */
-const HCATS=[['',''],['Value','Value'],['Moderate','Moderate'],['Deluxe','Deluxe'],['Deluxe Villa','Deluxe Villa'],['3 estrellas','3 estrellas'],['4 estrellas','4 estrellas'],['5 estrellas','5 estrellas']];
+const HCATS=[['',''],['Value','Value'],['Moderate','Moderate'],['Deluxe','Deluxe'],['Deluxe Villa','Deluxe Villa'],['2 estrellas','2 estrellas'],['3 estrellas','3 estrellas'],['4 estrellas','4 estrellas'],['5 estrellas','5 estrellas']];
 function hotelFind(name){const n=galNorm(name);if(!n)return null;const L=S.gallery.filter(g=>g.kind==='hotel'&&has(g.name));
-  return L.find(g=>galNorm(g.name)===n)||L.filter(g=>{const gn=galNorm(g.name);return gn.length>=5&&(n.includes(gn)||(n.length>=5&&gn.includes(n)))}).sort((a,b)=>galNorm(b.name).length-galNorm(a.name).length)[0]||null}
+  return L.find(g=>galNorm(g.name)===n)||L.filter(g=>{const gn=galNorm(g.name);return gn.length>=5&&gn!=='disneyland'&&(n.includes(gn)||(n.length>=5&&gn.includes(n)))}).sort((a,b)=>galNorm(b.name).length-galNorm(a.name).length)[0]||null}
 function hotelFichaCard(g){const dO=[['','—'],...Object.entries(DESTS).filter(([k])=>k!=='otro').map(([k,v])=>[k,v.l])];
   return`<div class="prow hfi" data-scope="gal:${g.id}"><div class="hfx"><div>${imgField('img',g.img,true)}</div><div class="grid">
     ${F({l:'Nombre del hotel (tal como lo escribes en las cotizaciones)',w:8},'name',g.name)}${F({l:'Destino',t:'select',w:4,o:dO},'dest',g.dest||'')}
@@ -3752,6 +3843,32 @@ function calcCard(){const dO=Object.entries(DESTS).filter(([k])=>k!=='otro').map
 document.addEventListener('input',e=>{const k=e.target.dataset?.calc;if(k||/^rates\./.test(e.target.dataset?.b||'')){if(k)CALC[k]=k==='dest'?e.target.value:num(e.target.value);const box=$('[data-live="calcres"]');if(box)box.innerHTML=LIVE.calcres()}});
 document.addEventListener('change',e=>{if(e.target.dataset?.calc==='dest'){CALC.dest=e.target.value;CALC.open=true;render()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='calcbox')CALC.open=e.target.open},true);
+
+/* ---- Fichas de ejemplo: hoteles Disney de Disneyland Paris (para revisar) ---- */
+const DLP_HOTELS=[
+  {name:'Disneyland Hotel',category:'5 estrellas',city:'A las puertas del Parque Disneyland',ideal:'Ocasiones muy especiales y fans de las princesas',perks:'Horas Mágicas Extra, a pie de los parques',
+   pros:'El hotel más cercano al Parque Disneyland\nTemática de cuento dedicada a la realeza Disney\nUna experiencia de lujo inolvidable',cons:'El más caro del resort',
+   description:'El hotel más emblemático del resort, a las puertas del Parque Disneyland, con una temática de cuento dedicada a la realeza Disney. Perfecto para celebrar una ocasión especial.'},
+  {name:"Disney's Hotel New York – The Art of Marvel",category:'4 estrellas',city:'Junto a Disney Village, a unos 10 minutos a pie de los parques',ideal:'Fans de Marvel y familias que quieren estar cerca de todo',perks:'Horas Mágicas Extra',
+   pros:'Muy cerca de los parques y de Disney Village\nTemática Marvel con obras de arte de superhéroes\nPiscina',cons:'Precio alto',
+   description:'Un hotel de estilo neoyorquino dedicado al arte de Marvel, a pocos minutos a pie de los parques y de Disney Village.'},
+  {name:"Disney's Newport Bay Club",category:'4 estrellas',city:'Junto al Lago Disney, a unos 15 minutos a pie de los parques',ideal:'Familias que buscan amplitud y comodidad',perks:'Horas Mágicas Extra, autobús gratuito a los parques',
+   pros:'Temática náutica muy elegante\nPiscina\nPaseo agradable junto al lago hasta los parques',cons:'El paseo hasta los parques es algo más largo',
+   description:'Un elegante club náutico de Nueva Inglaterra a orillas del Lago Disney, con un agradable paseo junto al lago hasta los parques.'},
+  {name:"Disney's Sequoia Lodge",category:'3 estrellas',city:'Junto al Lago Disney, a unos 15 minutos a pie de los parques',ideal:'Familias que buscan buena relación calidad-precio cerca de los parques',perks:'Horas Mágicas Extra, autobús gratuito a los parques',
+   pros:'Ambiente acogedor de cabaña de montaña\nPiscina\nCerca de los parques y del lago',cons:'Habitaciones más sencillas que en los hoteles de 4 estrellas',
+   description:'Un acogedor refugio de montaña rodeado de árboles junto al Lago Disney, a un paseo de los parques.'},
+  {name:"Disney's Hotel Cheyenne",category:'3 estrellas',city:'A unos 20 minutos a pie o en autobús gratuito',ideal:'Familias con niños fans de Toy Story',perks:'Horas Mágicas Extra, autobús gratuito a los parques',
+   pros:'Temática del Lejano Oeste con habitaciones de Toy Story\nPrecio ajustado',cons:'No tiene piscina\nMás lejos de los parques',
+   description:'Un pueblo del Lejano Oeste con habitaciones inspiradas en Toy Story. Una opción divertida y económica para familias.'},
+  {name:"Disney's Hotel Santa Fe",category:'2 estrellas',city:'A unos 20-25 minutos a pie o en autobús gratuito',ideal:'Presupuestos ajustados y fans de Cars',perks:'Horas Mágicas Extra, autobús gratuito a los parques',
+   pros:'El hotel Disney más económico\nTemática de Cars',cons:'No tiene piscina\nUno de los más alejados de los parques\nHabitaciones sencillas',
+   description:'El hotel Disney más económico, con temática de la película Cars. Ideal para quien quiere dormir en un hotel Disney con un presupuesto ajustado.'},
+  {name:"Disney's Davy Crockett Ranch",category:'',city:'En un bosque, a unos 15 minutos en coche de los parques',ideal:'Familias o grupos con coche que buscan espacio',perks:'Horas Mágicas Extra',
+   pros:'Cabañas con cocina en plena naturaleza\nPiscina con toboganes\nIdeal para grupos grandes',cons:'Se necesita coche: no hay autobús a los parques',
+   description:'Cabañas con cocina en un bosque cercano a los parques. Perfecto para familias grandes o grupos que viajan en coche.'}];
+function dlpMissing(){return DLP_HOTELS.filter(h=>!S.gallery.some(g=>g.kind==='hotel'&&galNorm(g.name)===galNorm(h.name)))}
+function dlpAddFichas(){const M=dlpMissing();M.forEach(h=>S.gallery.push({id:uid(),kind:'hotel',img:'',dest:'dlp',...h}));galSave();return M.length}
 
 /* ================= Arranque ================= */
 (async function init(){
