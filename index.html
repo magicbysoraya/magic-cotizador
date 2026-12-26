@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.18';
+const APP_V='3.19';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -1769,7 +1769,7 @@ function viewRequests(){
   ${arch.length?`<details class="rarch" ${reqShowArch?'open':''}><summary>Archivadas (${arch.length})</summary>${arch.map(reqCard).join('')}</details>`:''}`}
 
 /* ---------- Código para Google (Apps Script) ---------- */
-function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 11)
+function reqScript(key){return`/* Magic by Soraya · Conexión del Cotizador con tu Google (versión 12)
    - Lee las hojas de respuestas cuyo nombre empieza por "Magic by Soraya | Presupuesto"
      y se las entrega a la app solo si la clave coincide. Escribe la columna "Estado"
      de esas hojas cuando cambias el estado desde la app.
@@ -1824,7 +1824,7 @@ function doGet(e) {
         estadoOpciones: opciones(hoja, cab), filas: filas.slice(-300) });
     });
   }
-  return salida({ ok: true, version: 11, hojas: hojas, opiniones: leerOpiniones(), seguimiento: seguimientoActivo(), boletin: resumenBoletin(estadoBoletin()), suscriptores: suscriptores().length, aceptaciones: aceptaciones() });
+  return salida({ ok: true, version: 12, hojas: hojas, opiniones: leerOpiniones(), seguimiento: seguimientoActivo(), boletin: resumenBoletin(estadoBoletin()), suscriptores: suscriptores().length, aceptaciones: aceptaciones() });
 }
 /* ---- Copia de los datos de la app en Google Drive ---- */
 function archivoVivo(c, nombre) { const it = c.getFilesByName(nombre); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return null; }
@@ -1836,7 +1836,7 @@ function carpeta() { const pr = propiedades(), id = pr.getProperty('carpeta');
   pr.setProperty('carpeta', elegida.getId()); return elegida; }
 function propiedades() { return PropertiesService.getScriptProperties(); }
 function infoNube() { const pr = propiedades();
-  return { ok: true, version: 11, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
+  return { ok: true, version: 12, ts: Number(pr.getProperty('ts') || 0), dispositivo: pr.getProperty('dispositivo') || '', tam: Number(pr.getProperty('tam') || 0) }; }
 function datosNube() { const id = propiedades().getProperty('archivo'); let f = null;
   if (id) { try { f = DriveApp.getFileById(id); if (f.isTrashed()) f = null; } catch (x) { f = null; } }
   if (!f) f = archivoVivo(carpeta(), 'datos-actuales.json');
@@ -2153,7 +2153,7 @@ function aceptacionWeb(b) {
   if (hoy >= 40) return salida({ ok: false, error: 'limite' });
   cache.put(ck, '1', 300); cache.put(dia, String(hoy + 1), 21600);
   const a = { id: id, r: r, n: limpio(b.nombre, 60), t: limpio(b.viaje, 100), ref: limpio(b.ref, 30), o: limpio(b.opcion, 80),
-    c: String(b.comentario || '').replace(/\\r/g, '').trim().slice(0, 600), ts: new Date().toISOString() };
+    c: String(b.comentario || '').replace(/\\r/g, '').trim().slice(0, 600), cd: r === 'acepto' && b.condiciones === true ? 1 : 0, ts: new Date().toISOString() };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     let L = aceptaciones(); L.push(a); L = L.slice(-40);
@@ -2163,7 +2163,7 @@ function aceptacionWeb(b) {
   if (MailApp.getRemainingDailyQuota() > 2) {
     const quien = a.n || 'Tu cliente', viaje = a.t ? '«' + a.t + '»' : 'su viaje';
     const asunto = r === 'acepto' ? '¡' + quien + ' ha aceptado el presupuesto! ' + (a.ref ? '· ' + a.ref : '') : quien + ' tiene dudas sobre el presupuesto ' + (a.ref ? '· ' + a.ref : '');
-    const cuerpo = (r === 'acepto' ? quien + ' ha aceptado el presupuesto de ' + viaje + (a.o ? ' (' + a.o + ')' : '') + '.\\n\\nRecuerda hacer la reserva en Touring Club y después confirmárselo.'
+    const cuerpo = (r === 'acepto' ? quien + ' ha aceptado el presupuesto de ' + viaje + (a.o ? ' (' + a.o + ')' : '') + '.' + (a.cd ? ' También ha marcado que ha leído y acepta la forma de pago y las condiciones.' : '') + '\\n\\nRecuerda hacer la reserva en Touring Club y después confirmárselo.'
       : quien + ' ha abierto el presupuesto de ' + viaje + ' y tiene dudas.') + (a.c ? '\\n\\nSu mensaje:\\n«' + a.c + '»' : '') + '\\n\\nLo verás también en tu app del cotizador, en la cotización y en Avisos.';
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), asunto.trim(), cuerpo);
   }
@@ -2283,7 +2283,7 @@ function reqSettingsCard(){const s=S.settings;
     <div class="grid">${F({l:'1 · Clave privada',w:6,ph:'Pulsa «Generar clave»'},'formsKey',s.formsKey)}
       <div style="grid-column:span 6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn" data-act="genkey">Generar clave</button><button class="btn" data-act="copyscript">2 · Copiar código para Google</button></div>
       ${F({l:'3 · Dirección (URL) de la aplicación web de Google',w:12,ph:'https://script.google.com/macros/s/…/exec'},'formsUrl',s.formsUrl)}</div>
-    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=11?'✓ Código de Google al día (versión 11)'+(REQ.seg?' · emails automáticos de las guías activados':' · para activar los emails automáticos de las guías, ejecuta una vez la función «autorizar» en Google'):REQ.scriptV===10?'⚠️ Hay una versión nueva del código de Google (11) que corrige la copia en Google Drive: vuelve a copiarlo y publica una nueva versión':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto, las opiniones de tu web, los emails automáticos de las guías, el boletín, las estadísticas de tu web y la aceptación online de presupuestos'}</span>`:''}</div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="testforms">Probar conexión</button>${REQ.scriptV?`<span class="muted" style="font-size:12.5px">${REQ.scriptV>=12?'✓ Código de Google al día (versión 12)'+(REQ.seg?' · emails automáticos de las guías activados':' · para activar los emails automáticos de las guías, ejecuta una vez la función «autorizar» en Google'):REQ.scriptV>=10?'⚠️ Hay una versión nueva del código de Google (12): guarda la aceptación de las condiciones y corrige la copia en Google Drive. Vuelve a copiarlo y publica una nueva versión':'⚠️ Código de Google antiguo (versión '+REQ.scriptV+'): vuelve a copiarlo y publica una nueva versión para activar la copia en Google Drive, las encuestas de opinión, las guías gratis, los formularios de presupuesto, las opiniones de tu web, los emails automáticos de las guías, el boletín, las estadísticas de tu web y la aceptación online de presupuestos'}</span>`:''}</div>
     <details style="margin-top:12px"><summary class="muted">Ver el código (por si no se puede copiar)</summary><textarea readonly rows="10" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin-top:8px">${esc(reqScript(s.formsKey||'GENERA-UNA-CLAVE-EN-LA-APP'))}</textarea></details>
   </div>`}
 
@@ -2368,6 +2368,7 @@ function defaultTasks(q){const s=q.startDate,e=q.endDate||q.startDate,d=q.dest,t
   if(s)add('Revisar el DNI o pasaporte de todos los viajeros',addDays(s,-60));
   if(USA_DEST.includes(d)&&s)add('Comprobar que todos los viajeros tienen la ESTA aprobada',addDays(s,-30));
   if(['dlp','wdw','dlr','tdr'].includes(d)&&s)add('Reservar los restaurantes',addDays(s,-60));
+  if(['dlp','wdw','dlr','dcl'].includes(d)&&s)add('Ayudar al cliente a instalar la app de Disney y vincular la reserva y las entradas',addDays(s,-30));
   if(d==='wdw'&&s)add('Reservar Lightning Lane',addDays(s,-7));
   if(d==='dcl'&&s){add('Reservar excursiones y actividades del crucero',addDays(s,-60));add('Completar el check-in online del crucero',addDays(s,-30))}
   if((q.flights||[]).length&&s)add('Hacer el check-in online de los vuelos',addDays(s,-2));
@@ -2381,7 +2382,7 @@ function onAccepted(q){let msg=[];
   if(!has(q.agentShare)&&has(S.settings.agentShare))q.agentShare=S.settings.agentShare;
   const past=(q.endDate||q.startDate)&&(q.endDate||q.startDate)<todayISO(); // viaje ya terminado: se añade solo para el archivo y las comisiones
   if(past){if(!(q.payments||[]).length&&calc(q).total>0){q.payments=payPlan(q).map(p=>{const d=q.startDate&&(!p.due||p.due>q.startDate)?q.startDate:p.due||'';return{...p,due:d,paid:true,paidDate:d}});msg.push('los pagos (ya cobrados, porque el viaje ha terminado)')}return msg}
-  if(!(q.tasks||[]).length){q.tasks=defaultTasks(q);msg.push('la lista de tareas')}
+  if(!(q.tasks||[]).some(x=>!/Touring Club/.test(x.text||''))){q.tasks=[...(q.tasks||[]),...defaultTasks(q)];msg.push('la lista de tareas')}
   if(!(q.payments||[]).length&&calc(q).total>0){q.payments=payPlan(q);msg.push('el plan de pagos')}
   return msg}
 
@@ -2414,7 +2415,7 @@ function tabBook(q){
       <input class="in tdate" type="date" data-b="tasks.${i}.due" value="${esc(x.due||'')}">
       ${x.msg&&clientOf(q)?`<a class="ib" href="${esc(waLink(clientOf(q)?.phone,fillMsg(x.msg,q)))}" target="_blank" rel="noopener" title="Enviar mensaje por WhatsApp">${ic('chat')}</a>`:''}
       <button class="ib red" data-act="delrow" data-sec="tasks" data-i="${i}" title="Eliminar">${ic('trash')}</button></div>`).join('');
-  return`${acc?'':`<div class="card" style="margin-bottom:18px;background:#fffaf0;border-color:var(--goldL)">Esta cotización aún no está aceptada. Cuando el cliente diga que sí, cambia el <b>Estado</b> a <b>Aceptada</b> en «Datos generales» y se crearán solos el plan de pagos y la lista de tareas.</div>${acCard(q)}`}
+  return`${condLine(q)}${acc?'':`<div class="card" style="margin-bottom:18px;background:#fffaf0;border-color:var(--goldL)">Esta cotización aún no está aceptada. Cuando el cliente diga que sí, cambia el <b>Estado</b> a <b>Aceptada</b> en «Datos generales» y se crearán solos el plan de pagos y la lista de tareas.</div>${acCard(q)}`}
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Pagos del cliente a ${esc(hostAg())}<span style="flex:1"></span>
      <button class="btn sm" data-act="payplan">${(q.payments||[]).length?'Rehacer plan de pagos':'Crear plan de pagos'}</button><button class="btn sm pri" data-act="payadd">${ic('plus')}Añadir pago</button></h3>
      <div class="grid" style="margin-bottom:10px">${F({l:'Primeros gastos de cancelación (deciden el depósito)',t:'money',w:6},'firstCancel',q.firstCancel,q)}<div class="fld" style="grid-column:span 6"><span>Depósito según condiciones</span><div class="hint" style="margin:6px 0 0">${esc(depositRule(q.firstCancel))}. Resto: 1 mes antes del viaje. El cliente paga directamente a ${esc(hostAg())}; aquí solo llevas el control para avisarle a tiempo.</div></div></div>
@@ -2468,7 +2469,8 @@ function avisos(){const t=todayISO(),L=[];
       if(q.validUntil&&!f.expire&&q.validUntil<=addDays(t,3)&&q.validUntil>=addDays(t,-7))L.push({k:'expire',q,due:q.validUntil})}
     if(q.status!=='aceptada')continue;
     if(q.startDate&&q.startDate>t){const n=daysBetween(t,q.startDate);const m=CD_DAYS.find(m=>n<=m+3);if(m&&!f['cd'+m])L.push({k:'cd',q,m,due:addDays(q.startDate,-m)});
-      const cl=clientOf(q),end=q.endDate||q.startDate;(cl?.docs||[]).forEach(d=>{if(d.exp&&d.exp<=end)L.push({k:'doc',q,c:cl,d,due:d.exp<t?d.exp:addDays(q.startDate,-90)<t?t:addDays(q.startDate,-90)})})}
+      const cl=clientOf(q),end=q.endDate||q.startDate;(cl?.docs||[]).forEach(d=>{if(d.exp&&d.exp<=end)L.push({k:'doc',q,c:cl,d,due:d.exp<t?d.exp:addDays(q.startDate,-90)<t?t:addDays(q.startDate,-90)})});
+      if(cl&&USA_DEST.includes(q.dest)&&n<=120&&!f.nopass){const ds=cl.docs||[],miss=['Pasaporte','ESTA'].filter(ty=>!ds.some(d=>d.type===ty));if(miss.length)L.push({k:'nopass',q,c:cl,miss,due:addDays(q.startDate,-90)<t?t:addDays(q.startDate,-90)})}}
     const end=q.endDate||q.startDate;if(end)for(let y=1;y<=15;y++){const an=(+end.slice(0,4)+y)+end.slice(4),fl=y===1?'anniv':'anniv'+y;if(an>addDays(t,7))break;if(!f[fl]&&an>=addDays(t,-14))L.push({k:'anniv',q,y,fl,due:an})}}
   for(const c of S.clients)parseBdays(c).forEach(b=>{const n=nextBday(b);if(n.iso<=addDays(t,14))L.push({k:'bday',c,b,due:n.iso,age:n.age})});
   return L.sort((a,b)=>a.due.localeCompare(b.due))}
@@ -2497,6 +2499,7 @@ function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='expire')return`<div class="av ${cls}"><div class="avi">⏳</div><div class="avt"><b>Caduca el precio de «${esc(q.title)}»</b><span>${esc(cl||'Sin cliente')} · <a href="#/q/${q.id}/general">${esc(q.ref)}</a> · válido hasta el ${fDlong(q.validUntil,{day:'numeric',month:'long'})}. Avisa al cliente o revisa el precio y cambia la fecha en «Datos generales».</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb">${waBtn('caduca','expire','Avisar')}${okBtn('expire')}</div></div>`;
   if(a.k==='cd')return`<div class="av"><div class="avi">🏰</div><div class="avt"><b>Cuenta atrás: ¡faltan ${a.m} días!</b>${head}</div><div class="avw">${(n=>n===1?'Falta 1 día':'Faltan '+n+' días')(daysBetween(t,q.startDate))}</div><div class="avb">${waBtn('cuenta','cd'+a.m)}${okBtn('cd'+a.m)}</div></div>`;
   if(a.k==='anniv'){const ys=annivTxt(a.y),cq=clientOf(q),txt=fillMsg('aniversario',q,{anos:ys});return`<div class="av"><div class="avi">🥹</div><div class="avt"><b>${ys.replace(/^./,c=>c.toUpperCase())} del viaje a ${esc(q.destination||q.title)}</b>${head}<span>Un mensaje cariñoso hoy es la mejor forma de que piensen en repetir.</span></div><div class="avw">${a.due===t?'Hoy':fDlong(a.due,{day:'numeric',month:'long'})}</div><div class="avb">${cq?`<a class="btn sm wa" href="${esc(waLink(cq.phone,txt))}" target="_blank" rel="noopener" data-act="msgsent" data-k="aniversario" data-q="${q.id}" data-f="${a.fl}">${ic('chat')}WhatsApp</a>`:''}<button class="btn sm" data-act="annivq" data-q="${q.id}" data-f="${a.fl}">${ic('plus')}Preparar propuesta</button>${okBtn(a.fl)}</div></div>`}
+  if(a.k==='nopass')return`<div class="av ${cls}"><div class="avi">🛂</div><div class="avt"><b>Faltan datos de ${a.miss.join(' y ')} para Estados Unidos</b><span>${esc(cl)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · sale el ${fD(q.startDate)}. Para viajar a Estados Unidos hace falta pasaporte electrónico y la ESTA aprobada. Apúntalos en la ficha del cliente (Documentos de los viajeros) para que la app te avise si alguno caduca.</span></div><div class="avw">${whenTxt(a.due)}</div><div class="avb"><a class="btn sm" href="#/clients">Ver cliente</a><button class="btn sm" data-act="avflag" data-q="${q.id}" data-f="nopass">Hecho</button></div></div>`;
   if(a.k==='doc')return`<div class="av ${a.d.exp<t?'late':cls}"><div class="avi">🛂</div><div class="avt"><b>${esc(a.d.type||'Documento')} de ${esc(a.d.name||a.c.name)} ${a.d.exp<t?'caducado':'caduca'} el ${fD(a.d.exp)}</b><span>${esc(cl)} · <a href="#/q/${q.id}/book">${esc(q.ref)}</a> · el viaje termina el ${fD(q.endDate||q.startDate)}. Tiene que renovarlo antes de viajar.</span></div><div class="avw">${a.d.exp<t?'Caducado':'Revisar'}</div><div class="avb"><a class="btn sm" href="#/clients">Ver cliente</a></div></div>`;
   if(a.k==='pay'){const txt=fillMsg('pago',q,{pay:a.x});return`<div class="av ${cls}"><div class="avi">💶</div><div class="avt"><b>Pago del cliente: ${money(num(a.x.amount),q.currency)} · ${esc(a.x.concept||'Pago')}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
     <div class="avb"><button class="btn sm pri" data-act="avpaid" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Pagado</button><a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Recordar</a></div></div>`}
@@ -4134,7 +4137,7 @@ async function nlPost(prueba){const s=S.settings,n=nl();
     if(!d.ok){if(d.boletin)REQ.boletin=d.boletin;throw new Error(d.error==='clave'?'la clave no coincide':d.error==='enviando'?'todavía se está enviando el boletín anterior':d.error==='datos'?'faltan el asunto o el texto':d.error||'error')}
     if(d.prueba)toast('Te he enviado la prueba a tu email ✨');
     else if(d.boletin){REQ.boletin=d.boletin;toast(d.boletin.fin?`Boletín enviado a ${d.boletin.enviados} persona${d.boletin.enviados===1?'':'s'} ✨`:`Enviados ${d.boletin.enviados} de ${d.boletin.total}. El resto sale solo en los próximos días.`,6000)}
-    else toast('Tu código de Google es antiguo: cópialo de nuevo (versión 11) en Ajustes › Solicitudes',6000)}
+    else toast('Tu código de Google es antiguo: cópialo de nuevo (versión 12) en Ajustes › Solicitudes',6000)}
   catch(e){toast('No se pudo enviar: '+(e.message||e),6000)}finally{nlBusy=false;render()}}
 
 /* ================= Estadísticas de la web (resumen mensual) ================= */
@@ -4163,18 +4166,20 @@ function acLink(q){const os=optTotals(q),h=(q.hotels||[]).filter(x=>has(x.name))
   const d={i:q.id,r:q.ref||'',n:firstName(q),t:q.title||'',k:WEBK[q.dest]||'',dn:destShort(q),s:q.startDate||'',e:q.endDate||'',p:travellers(q),
     h:[...new Set(h.map(x=>x.name))].slice(0,4),inc:String(q.includes||'').split('\n').map(x=>x.replace(/^[-•·*✓✔\s]+/,'').trim()).filter(Boolean).slice(0,8),
     v:q.validUntil||'',f:S.settings.ownerName||''};
+  const cut=(x,n)=>{x=String(x||'').trim();return x.length>n?x.slice(0,n).replace(/\s+\S*$/,'')+'…':x};if(has(q.pricing?.payment))d.fp=cut(q.pricing.payment,700);if(has(q.pricing?.conditions))d.cg=cut(q.pricing.conditions,3000);
   if(os.length>1)d.o=os.map(o=>[o.label,money(o.c.total,q.currency)]);else d.tt=money(calc(q).total,q.currency);
   return WEB_BASE+'presupuesto.html#'+b64u(d)}
-function acCard(q){const u=acLink(q),cl=clientOf(q),txt=fillMsg('aceptar',q,{enlace:u}),old=REQ.scriptV&&REQ.scriptV<10;
+function acCard(q){const u=acLink(q),cl=clientOf(q),txt=fillMsg('aceptar',q,{enlace:u}),old=REQ.scriptV&&REQ.scriptV<12;
   return`<div class="card" style="margin-bottom:18px"><h3>Aceptación online</h3>
   <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Un enlace con el resumen del presupuesto y tu diseño. El cliente pulsa «Acepto el presupuesto» o «Tengo dudas» y te llega el aviso aquí y por email. La cotización no cambia de estado: te recuerda que hagas la reserva en Touring Club.</p>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Enviar por WhatsApp</a>`:''}<button class="btn sm" data-act="copymsg" data-txt="${esc(txt)}">${ic('copy')}Copiar mensaje</button><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${ic('eye')}Ver la página</a></div>
-  <div class="hint" style="margin-top:10px">${old?'<b>Para recibir las respuestas en la app, actualiza el código de Google a la versión 10</b> (Ajustes › Solicitudes). Mientras tanto, el cliente puede responderte por WhatsApp desde la misma página.':'Si cambias el presupuesto, vuelve a enviar el enlace: muestra los datos del momento en que lo envías.'}</div></div>`}
+  <div class="hint" style="margin-top:10px">${old?'<b>Para recibir las respuestas en la app, actualiza el código de Google a la versión 12</b> (Ajustes › Solicitudes). Mientras tanto, el cliente puede responderte por WhatsApp desde la misma página.':'Si cambias el presupuesto, vuelve a enviar el enlace: muestra los datos del momento en que lo envías.'}</div></div>`}
 function onlineImport(L){if(!Array.isArray(L)||!S.quotes)return;const ch=[];
   for(const a of L.slice().sort((x,y)=>String(x.ts).localeCompare(String(y.ts)))){const q=S.quotes.find(x=>x.id===a.id);if(!q||!a.ts)continue;
     if((q.onlineSeen||[]).includes(a.ts)||(q.online&&q.online.ts>=a.ts))continue;
     q.onlineSeen=[...(q.onlineSeen||[]),a.ts].slice(-20);
     q.online={r:a.r==='acepto'?'acepto':'dudas',o:a.o||'',c:a.c||'',ts:a.ts,done:q.status==='aceptada'};
+    if(q.online.r==='acepto'&&a.cd){q.online.cd=true;q.condOk={ts:a.ts}}
     if(q.online.r==='acepto'&&!q.online.done){q.tasks=q.tasks||[];if(!q.tasks.some(x=>!x.done&&/Touring Club/.test(x.text||'')))q.tasks.push({id:uid(),text:'Hacer la reserva en Touring Club'+(q.online.o?' ('+q.online.o+')':''),due:todayISO(),done:false})}
     if(!ch.includes(q))ch.push(q)}
   if(!ch.length)return;
@@ -4186,7 +4191,7 @@ function onlineWhen(o){const d=new Date(o.ts);return fD(isoD(d))+' a las '+Strin
 function onlineBanner(q){const o=q.online;if(!o||o.done)return'';const cl=clientOf(q),who=esc(clientName(q)||'El cliente');
   const wa=cl?.phone?`<a class="btn sm wa" href="${esc(waLink(cl.phone,''))}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a>`:'';
   const msg=o.c?`<div style="margin-top:6px;font-style:italic">«${esc(o.c)}»</div>`:'';
-  if(o.r==='acepto')return`<div class="card" style="margin:0 0 16px;background:#f2f8f3;border-color:#a9cdb1"><b style="color:#2f6b3d">✓ ${who} ha aceptado el presupuesto online</b> <span class="muted" style="font-size:12.5px">· ${onlineWhen(o)}${o.o?' · '+esc(o.o):''}</span>${msg}
+  if(o.r==='acepto')return`<div class="card" style="margin:0 0 16px;background:#f2f8f3;border-color:#a9cdb1"><b style="color:#2f6b3d">✓ ${who} ha aceptado el presupuesto online</b> <span class="muted" style="font-size:12.5px">· ${onlineWhen(o)}${o.o?' · '+esc(o.o):''}${o.cd?' · ha aceptado también la forma de pago y las condiciones':''}</span>${msg}
     <div style="margin-top:8px">Recuerda <b>hacer la reserva en Touring Club</b>. Cuando esté hecha, pulsa «Reserva hecha».</div>
     <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm pri" data-act="onldone" data-q="${q.id}">${ic('check')}Reserva hecha</button>${wa}</div></div>`;
   return`<div class="card" style="margin:0 0 16px;background:#fff8ec;border-color:var(--goldL)"><b style="color:var(--bur)">${who} tiene dudas sobre el presupuesto</b> <span class="muted" style="font-size:12.5px">· ${onlineWhen(o)}</span>${msg}
@@ -4302,6 +4307,10 @@ async function planDoc(q){const s=S.settings,cl=clientOf(q),first=firstName(q),d
 async function makePlan(q){const dd=await planDoc(q);const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(dd).getBlob(res)}catch(e){rej(e)}});
   const name=`Plan día a día - ${q.title||q.ref}${clientName(q)?' - '+clientName(q):''}`.replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf';
   return{blob,name,url:URL.createObjectURL(blob)}}
+
+/* Registro de condiciones aceptadas online */
+function condLine(q){if(!q.condOk)return'';const d=new Date(q.condOk.ts);
+  return`<div class="card" style="margin-bottom:18px;background:#f2f8f3;border-color:#a9cdb1"><b style="color:#2f6b3d">✓ ${esc(clientName(q)||'El cliente')} aceptó online la forma de pago y las condiciones</b><div class="muted" style="font-size:13px;margin-top:4px">El ${fD(isoD(d))} a las ${d.toTimeString().slice(0,5)}, al aceptar el presupuesto desde su enlace. Queda guardado en esta reserva.</div></div>`}
 
 /* ================= Arranque ================= */
 (async function init(){
