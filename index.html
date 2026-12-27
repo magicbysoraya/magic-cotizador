@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.19';
+const APP_V='3.20';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -854,6 +854,7 @@ function viewSettings(){
   <div class="card" style="margin-bottom:18px"><h3>Textos predeterminados para nuevas cotizaciones</h3><div class="grid">
     ${F({l:'El precio incluye',t:'textarea',w:6,rows:6},'defaultIncludes',s.defaultIncludes)}${F({l:'El precio no incluye',t:'textarea',w:6,rows:6},'defaultExcludes',s.defaultExcludes)}
     ${F({l:'Forma de pago',t:'textarea',w:6,rows:4},'defaultPayment',s.defaultPayment)}${F({l:'Condiciones',t:'textarea',w:6,rows:4},'defaultConditions',s.defaultConditions)}
+    <div class="hint" style="grid-column:1/-1;line-height:1.55">El cliente lee la forma de pago y las condiciones en la página del presupuesto y tiene que marcar que las acepta. Unas condiciones completas suelen incluir: los gastos de cancelación, que cada viajero es responsable de su documentación (DNI, pasaporte, ESTA) y la recomendación de un seguro de viaje. Es un texto orientativo: revísalo y comprueba que encaja con las condiciones de Archer Travel. <button class="btn sm" data-act="condsug" style="margin-top:6px">${ic('plus')}Añadir las condiciones que falten</button></div>
   </div></div>
   ${replyTplCard()}
   <div class="card" style="margin-bottom:18px"><h3>Plantillas de mensajes</h3><p class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.55">Se usan en los botones de WhatsApp y correo. Puedes escribir estas palabras entre llaves y la app las cambia por los datos de cada viaje: <b>{nombre}</b> (nombre del cliente), {cliente}, {viaje}, {destino}, {fechas}, {total}, {pendiente}, {dias} (días que faltan), {referencia}, {importe_pago}, {fecha_pago}, {validez} (fecha hasta la que vale el precio), {cumpleanero}, {agencia} y {firma}. Si borras un texto entero, vuelve el original.</p><div class="grid">
@@ -1276,6 +1277,13 @@ main.addEventListener('click',async e=>{
       if(qq===S.cur)touch();else{qq.updatedAt=Date.now();await DB.put('quotes',clone(qq))}
       if(a==='avflag'||b.dataset.f||b.dataset.k==='propuesta')setTimeout(render,a==='avflag'?0:600);break}
     case'lostdone':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!c)return;c.lostDone=todayISO();saveClient(c);render();break}
+    case'condsug':{const CS=[[/documentaci/i,'Cada viajero es responsable de llevar su documentación en regla: DNI o pasaporte en vigor y, para Estados Unidos, pasaporte electrónico y ESTA aprobada. La agencia no se hace responsable si se deniega el embarque o la entrada por no llevar la documentación correcta.'],
+      [/gastos de cancelaci/i,'Si el cliente cancela la reserva, se aplicarán los gastos de cancelación de los proveedores, que se indican en el presupuesto o en la confirmación de la reserva.'],
+      [/seguro/i,'Se recomienda contratar un seguro de viaje con cobertura de cancelación y asistencia. Si el cliente decide no contratarlo, asume los gastos que puedan aplicarse en caso de cancelación o de imprevistos durante el viaje.'],
+      [/horarios/i,'Los horarios, espectáculos y atracciones de los parques pueden cambiar o cerrar sin previo aviso, y esto no da derecho a reembolso.']];
+      const cur=S.settings.defaultConditions||'',add=CS.filter(([re])=>!re.test(cur)).map(x=>x[1]);
+      if(!add.length){toast('Tus condiciones ya incluyen todos los puntos sugeridos');break}
+      S.settings.defaultConditions=(cur.trim()?cur.trim()+'\n':'')+add.join('\n');saveSettings();render();toast('Añadidas '+add.length+' condiciones. Revísalas y cámbialas si hace falta. Se usarán en las cotizaciones nuevas.');break}
     case'docadd':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!c)return;c.docs=c.docs||[];c.docs.push({id:uid(),name:c.docs.length?'':c.name,type:'DNI',num:'',exp:''});saveClient(c);render();break}
     case'docdel':{const c=S.clients.find(x=>x.id===b.dataset.id);if(!c)return;c.docs.splice(i,1);saveClient(c);render();break}
     case'reppdf':{const t=toastBusy('Generando el informe…');try{const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(reportDoc()).getBlob(res)}catch(err){rej(err)}});t.remove();
@@ -4166,7 +4174,7 @@ function acLink(q){const os=optTotals(q),h=(q.hotels||[]).filter(x=>has(x.name))
   const d={i:q.id,r:q.ref||'',n:firstName(q),t:q.title||'',k:WEBK[q.dest]||'',dn:destShort(q),s:q.startDate||'',e:q.endDate||'',p:travellers(q),
     h:[...new Set(h.map(x=>x.name))].slice(0,4),inc:String(q.includes||'').split('\n').map(x=>x.replace(/^[-•·*✓✔\s]+/,'').trim()).filter(Boolean).slice(0,8),
     v:q.validUntil||'',f:S.settings.ownerName||''};
-  const cut=(x,n)=>{x=String(x||'').trim();return x.length>n?x.slice(0,n).replace(/\s+\S*$/,'')+'…':x};if(has(q.pricing?.payment))d.fp=cut(q.pricing.payment,700);if(has(q.pricing?.conditions))d.cg=cut(q.pricing.conditions,3000);
+  const cut=(x,n)=>{x=String(x||'').trim();return x.length>n?x.slice(0,n).replace(/\s+\S*$/,'')+'…':x};if(has(q.pricing?.payment))d.fp=cut(q.pricing.payment,700);if(has(q.pricing?.conditions))d.cg=cut(q.pricing.conditions,3000);const ne=String(q.excludes||'').split('\n').map(x=>x.replace(/^[-•·*\s]+/,'').trim()).filter(Boolean).slice(0,10);if(ne.length)d.ne=ne;
   if(os.length>1)d.o=os.map(o=>[o.label,money(o.c.total,q.currency)]);else d.tt=money(calc(q).total,q.currency);
   return WEB_BASE+'presupuesto.html#'+b64u(d)}
 function acCard(q){const u=acLink(q),cl=clientOf(q),txt=fillMsg('aceptar',q,{enlace:u}),old=REQ.scriptV&&REQ.scriptV<12;
