@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.20';
+const APP_V='3.21';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -3384,7 +3384,10 @@ document.addEventListener('input',e=>{const k=e.target.dataset?.st;if(!k)return;
   if(k==='tipo'||k==='op'||k==='ev'||k==='g'||k==='fondo'||k==='kick'||k==='tt'||k==='tx'||k==='cta')drawStory(document.getElementById('stc'))});
 
 /* ================= Copia automática y sincronización con Google Drive ================= */
-const SYNC={on:false,lastTs:0,dirty:false,lastOk:'',lastErr:'',lastHash:'',remoteDev:'',busy:false};
+const SYNC={on:false,lastTs:0,dirty:false,lastOk:'',lastErr:'',lastHash:'',remoteDev:'',busy:false,pendTs:0,pendHash:''};
+/* Si el iPad cierra la app mientras sube la copia, Google la guarda pero la app no recibe la respuesta.
+   Al volver, esa copia es la suya (mismo ts que envió): se reconoce como propia en lugar de mostrar un conflicto. */
+function syncAdopt(ts){if(!SYNC.pendTs||Number(ts)!==SYNC.pendTs)return false;Object.assign(SYNC,{lastTs:SYNC.pendTs,lastHash:SYNC.pendHash,pendTs:0,pendHash:'',lastOk:new Date().toISOString(),lastErr:''});return true}
 const syncDev=()=>/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':'Ordenador';
 let syncMute=0,syncTimer=null;
 async function syncLoad(){const r=await DB.get('meta','sync');if(r)Object.assign(SYNC,r.value,{busy:false})}
@@ -3402,11 +3405,12 @@ function syncErr(e){SYNC.lastErr=e.message==='old'?'Tu código de Google es anti
 async function syncUp(force){if(!SYNC.on||!syncReady()||SYNC.busy)return;if(!navigator.onLine){SYNC.lastErr='Sin conexión a Internet. Se subirá cuando vuelva la conexión.';renderChrome();return}
   SYNC.busy=true;try{const data=await syncData();const ts=Date.now();const str=JSON.stringify({...data,ts,device:syncDev()});const h=syncHash(JSON.stringify(data));
     if(!force&&h===SYNC.lastHash&&SYNC.lastTs){SYNC.dirty=false;await syncSaveState();return}
+    SYNC.pendTs=ts;SYNC.pendHash=h;await syncSaveState();
     const r=await fetch(S.settings.formsUrl.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:S.settings.formsKey.trim(),ts,base:force?null:SYNC.lastTs,dispositivo:syncDev(),datos:str})});
     const d=await r.json();
-    if(!d.ok&&d.error==='conflicto'){SYNC.busy=false;SYNC.remoteDev=d.dispositivo;return syncConflict(d)}
+    if(!d.ok&&d.error==='conflicto'){if(syncAdopt(d.ts)){await syncSaveState();setTimeout(()=>syncUp(),0);return}SYNC.busy=false;SYNC.remoteDev=d.dispositivo;return syncConflict(d)}
     if(!d.ok)throw new Error(d.error==='clave'?'La clave no coincide con la del código de Google':'Google no pudo guardar la copia');
-    Object.assign(SYNC,{lastTs:ts,dirty:false,lastOk:new Date().toISOString(),lastErr:'',lastHash:h});await syncSaveState();renderChrome()}
+    Object.assign(SYNC,{lastTs:ts,dirty:false,lastOk:new Date().toISOString(),lastErr:'',lastHash:h,pendTs:0,pendHash:''});await syncSaveState();renderChrome()}
   catch(e){syncErr(e)}finally{SYNC.busy=false}}
 async function syncDown(retry){const r=await fetch(syncUrl('&accion=datos'),{cache:'no-store'});const d=await r.json();if(d.ok===false&&d.error==='vacio'&&!retry){await new Promise(res=>setTimeout(res,4000));return syncDown(true)}if(d.ok===false)throw new Error(d.error==='vacio'?'Aún no hay datos guardados en tu Google Drive':'No se pudieron traer los datos');return d}
 async function syncApply(d){syncMute++;try{if(S.cur){S.cur=null}
@@ -3421,6 +3425,7 @@ async function syncApply(d){syncMute++;try{if(S.cur){S.cur=null}
   Object.assign(SYNC,{lastTs:d.ts||Date.now(),dirty:false,lastOk:new Date().toISOString(),lastErr:'',lastHash:syncHash(JSON.stringify(await syncData()))});await syncSaveState()}
 async function syncCheck(manual){if(!SYNC.on||!syncReady()||SYNC.busy||!navigator.onLine)return;SYNC.busy=true;
   try{const inf=await syncInfo();SYNC.remoteDev=inf.dispositivo;
+    if(inf.ts>SYNC.lastTs&&syncAdopt(inf.ts)){await syncSaveState();renderChrome();if(SYNC.dirty)setTimeout(()=>syncUp(),0);else if(manual)toast('Ya tienes los últimos datos ✨');return}
     if(inf.ts>SYNC.lastTs){if(SYNC.dirty&&SYNC.lastTs){SYNC.busy=false;return syncConflict(inf)}
       const d=await syncDown();await syncApply(d);render();toast(`Datos actualizados con los cambios de tu ${inf.dispositivo||'otro dispositivo'} ✨`,4500)}
     else if(SYNC.dirty){SYNC.busy=false;return syncUp()}
