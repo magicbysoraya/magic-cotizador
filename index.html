@@ -413,8 +413,8 @@ const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 /* ================= Base de datos local (IndexedDB) ================= */
 const DB={
   db:null,
-  open(){return new Promise((res,rej)=>{const r=indexedDB.open('magic-cotizador',1);
-    r.onupgradeneeded=()=>{const d=r.result;['quotes','clients'].forEach(s=>d.objectStoreNames.contains(s)||d.createObjectStore(s,{keyPath:'id'}));d.objectStoreNames.contains('meta')||d.createObjectStore('meta',{keyPath:'key'})};
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('magic-cotizador',2);
+    r.onupgradeneeded=()=>{const d=r.result;['quotes','clients'].forEach(s=>d.objectStoreNames.contains(s)||d.createObjectStore(s,{keyPath:'id'}));d.objectStoreNames.contains('meta')||d.createObjectStore('meta',{keyPath:'key'});d.objectStoreNames.contains('files')||d.createObjectStore('files',{keyPath:'id'})};
     r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
   tx(s,m){return this.db.transaction(s,m).objectStore(s)},
   req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.21';
+const APP_V='3.22';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -835,7 +835,7 @@ function viewClients(){
     ${F({l:'Familia / acompañantes',w:6,ph:'Ej.: Pedro, Lucía (6) y Mario (9)'},'family',c.family)}${F({l:'Personajes / parques favoritos',w:6,ph:'Ej.: Frozen, Star Wars'},'favs',c.favs)}
     ${F({l:'Notas (alergias, fechas especiales, preferencias…)',w:7},'notes',c.notes)}${F({l:'Cumpleaños (uno por línea: nombre y fecha)',t:'textarea',w:5,rows:3,ph:'Lucía 14/03/2019\nMario 02/11/2016'},'bdays',c.bdays)}
     ${F({l:'Cómo te conoció',t:'select',w:4,o:[['','—'],...SOURCES.map(x=>[x,x])]},'source',c.source)}${refField(c)}</div>
-    <details class="docs" ${docs?'open':''}><summary>Documentos de los viajeros${(c.docs||[]).length?' ('+c.docs.length+')':''}</summary>${docs}<button class="btn sm" data-act="docadd" data-id="${c.id}">${ic('plus')}Añadir documento</button><div class="hint">Apunta el DNI, pasaporte o ESTA de cada viajero con su fecha de caducidad. Si alguno caduca antes de la vuelta de un viaje reservado, te avisaré en Inicio.</div></details>${callBox(c)}</div>`}).join('')
+    <details class="docs" ${docs?'open':''}><summary>Documentos de los viajeros${(c.docs||[]).length?' ('+c.docs.length+')':''}</summary>${docs}<button class="btn sm" data-act="docadd" data-id="${c.id}">${ic('plus')}Añadir documento</button><div class="hint">Apunta el DNI, pasaporte o ESTA de cada viajero con su fecha de caducidad. Si alguno caduca antes de la vuelta de un viaje reservado, te avisaré en Inicio.</div></details>${clientFilesBox(c)}${callBox(c)}</div>`}).join('')
   :'<div class="empty">Todavía no hay clientes.</div>'}`;
 }
 function viewSettings(){
@@ -1139,11 +1139,11 @@ async function sharePDF(q){
 }
 function pickIbero(){return new Promise(res=>{const fp=$('#importpick');fp.value='';fp.accept='.pdf,application/pdf';
   fp.onchange=async()=>{fp.accept='.json,application/json,.pdf,application/pdf';const f=fp.files[0];if(!f)return res(null);const t=toastBusy('Leyendo el PDF…');
-    try{const L=await pdfToLines(new Uint8Array(await f.arrayBuffer()));const r=parseIberotours(L)||parseCivitatis(L)||parseCivVoucher(L);t.remove();if(!r)toast('Este PDF no parece una proforma de Iberotours ni una factura o bono de Civitatis',4500);res(r)}
+    try{const L=await pdfToLines(new Uint8Array(await f.arrayBuffer()));const r=parseIberotours(L)||parseCivitatis(L)||parseCivVoucher(L);t.remove();if(r&&r.locator!==undefined&&r.blocks)r._file=f;if(!r)toast('Este PDF no parece una proforma de Iberotours ni una factura o bono de Civitatis',4500);res(r)}
     catch(err){t.remove();console.error(err);toast('No se pudo leer el PDF',4000);res(null)}};fp.click()})}
 async function iberoInto(base,r){const {q}=quoteFromIberotours(r,base);
   const i=S.quotes.findIndex(x=>x.id===q.id);if(i>=0)S.quotes[i]=q;else S.quotes.push(q);if(S.cur&&S.cur.id===q.id)S.cur=q;pdfCache=null;
-  await DB.put('quotes',clone(q));const cl=S.clients.find(c=>c.id===q.clientId);if(cl)await DB.put('clients',clone(cl));
+  await DB.put('quotes',clone(q));if(r._file&&!qFiles(q.id).some(x=>x.name===r._file.name))await fileSave(q.id,r._file,'iberotours',ibAgency(r));const cl=S.clients.find(c=>c.id===q.clientId);if(cl)await DB.put('clients',clone(cl));
   if(q.requestId){REQ.state[q.requestId]={...(REQ.state[q.requestId]||{}),st:'cotizada',quoteId:q.id};await reqAutoArchive(q);reqMark(reqForQuote(q),QST2REQ[q.status])}
   if(location.hash===`#/q/${q.id}/general`)render();else go(`#/q/${q.id}/general`);renderChrome();
   toast(q.status==='aceptada'?'Proforma importada ✨ Ya está en Reservas, con el plan de pagos, las tareas y tu comisión':'Proforma importada ✨ Revisa los datos antes de enviarla',6000)}
@@ -1233,7 +1233,14 @@ main.addEventListener('click',async e=>{
     case'newquote':{if(tplModal())break;const nq=newQuote();S.quotes.push(nq);await DB.put('quotes',clone(nq));go(`#/q/${nq.id}/general`);break}
     case'dupq':{const src=S.quotes.find(x=>x.id===b.dataset.id);const nq=newQuote();const c=clone(src);Object.assign(c,{id:nq.id,ref:nq.ref,createdAt:nq.createdAt,updatedAt:Date.now(),status:'borrador',title:src.title+' (copia)',civRefs:[],comDate:'',coms:[],supplierRef:'',sentAt:'',flags:{},acceptedAt:'',payments:[],tasks:[],comPaid:false,comPaidDate:'',comDue:''});
       Object.keys(SECTIONS).forEach(k=>(c[k]||[]).forEach(it=>it.id=uid()));S.quotes.push(c);await DB.put('quotes',clone(c));render();toast('Cotización duplicada');break}
-    case'delq':{const x=S.quotes.find(x=>x.id===b.dataset.id);if(!confirm(`¿Eliminar la cotización ${x.ref} «${x.title}»? No se puede deshacer.`))return;await DB.del('quotes',x.id);S.quotes=S.quotes.filter(y=>y!==x);render();break}
+    case'qfadd':{const qq=S.cur;if(!qq)return;const fp=$('#importpick');fp.value='';fp.accept='.pdf,application/pdf,image/*';
+      fp.onchange=async()=>{fp.accept='.json,application/json,.pdf,application/pdf';const f=fp.files[0];if(!f)return;let ag=false;
+        if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){try{ag=AGENCY_RE.test((await pdfToLines(new Uint8Array(await f.arrayBuffer()))).join('\n'))}catch(_){}}
+        await fileSave(qq.id,f,'manual',ag);render();toast(ag?'Documento guardado. Ojo: parece que incluye tu comisión':'Documento guardado en la reserva ✨',4500)};fp.click();break}
+    case'qfshare':{const o=QFILES.find(x=>x.id===b.dataset.id);if(!o)return;if(o.agency&&!confirm('Este documento incluye tu comisión y el total que paga la agencia. Si lo envías, el cliente lo verá. ¿Compartirlo de todas formas?'))return;await fileShare(o);break}
+    case'qfview':{const o=QFILES.find(x=>x.id===b.dataset.id);if(o)fileView(o);break}
+    case'qfdel':{const o=QFILES.find(x=>x.id===b.dataset.id);if(!o||!confirm(`¿Quitar «${o.name}» de esta reserva?`))return;await fileDel(o);render();break}
+    case'delq':{const x=S.quotes.find(x=>x.id===b.dataset.id);if(!confirm(`¿Eliminar la cotización ${x.ref} «${x.title}»? No se puede deshacer.`))return;await DB.del('quotes',x.id);for(const f of qFiles(x.id))await fileDel(f);S.quotes=S.quotes.filter(y=>y!==x);render();break}
     case'shareq':sharePDF(migrate(S.quotes.find(x=>x.id===b.dataset.id)));break;
     case'share':sharePDF(q);break;
     case'download':{const t=toastBusy('Generando PDF…');try{await flush();const p=await makePDF(q);t.remove();downloadPDF(p)}catch(err){t.remove();toast('No se pudo generar el PDF')}break}
@@ -1367,7 +1374,7 @@ main.addEventListener('click',async e=>{
             if(!r){const vo=parseCivVoucher(L);if(vo){await civVoucherGo(vo);return}const cv=parseCivitatis(L);if(cv){const res=await civImport(cv);const nq=res.done.find(d=>d.isNew)?.q||res.last;go(`#/q/${nq.id}/book`);renderChrome();toast(civToast(res),7000);return}
               toast('Este PDF no parece una proforma de Iberotours ni una factura o bono de Civitatis',4500);return}
             const {q,client}=quoteFromIberotours(r);if(client)await DB.put('clients',clone(client));
-            S.quotes.push(q);await DB.put('quotes',clone(q));go(`#/q/${q.id}/general`);
+            S.quotes.push(q);await DB.put('quotes',clone(q));await fileSave(q.id,f,'iberotours',ibAgency(r));go(`#/q/${q.id}/general`);
             toast(q.status==='aceptada'?'Reserva creada desde la proforma de Iberotours ✨ Ya está en Reservas, con el plan de pagos, las tareas y tu comisión':'Cotización creada desde Iberotours ✨ Revisa los datos antes de enviarla',6000);renderChrome()}
           catch(err){t.remove();console.error(err);toast('No se pudo leer el PDF',4000)}
           return}
@@ -2300,6 +2307,7 @@ const MSG_DEF={
   aceptar:{l:'Enlace para aceptar el presupuesto',t:'¡Hola {nombre}! ✨ Aquí tienes el resumen de vuestro viaje «{viaje}». Si os encaja, podéis confirmármelo desde el mismo enlace con un clic, o contarme vuestras dudas: {enlace} Un abrazo, {firma}'},
   portal:{l:'Portal del viaje',t:'¡Hola {nombre}! ✨ Aquí tienes todo vuestro viaje a {destino} en un solo enlace: cuenta atrás, resumen, vuelos, plan de cada día, pagos y tareas. Guárdalo en la pantalla de inicio del móvil y lo tendrás siempre a mano: {enlace} Un abrazo, {firma}'},
   plan:{l:'Plan día a día',t:'¡Hola {nombre}! ✨ Os envío el plan día a día de vuestro viaje a {destino}, con lo que os recomiendo hacer cada mañana, tarde y noche. Es orientativo: cambiad lo que queráis. Un abrazo, {firma}'},
+  confirmacion:{l:'Confirmación de la reserva',t:'¡Hola {nombre}! ✨ ¡Ya está confirmada vuestra reserva para {destino}! Te envío el documento de confirmación con todos los detalles. Revisa que los nombres y las fechas estén bien y, si ves algo que no cuadra, dímelo. ¡Empieza la cuenta atrás! Un abrazo, {firma}'},
   propuesta:{l:'Enviar la propuesta',t:'¡Hola {nombre}! ✨ Te envío la propuesta de vuestro viaje «{viaje}» ({fechas}). Precio total: {total}. Cualquier duda, aquí estoy. Un abrazo, {firma}'},
   seguimiento:{l:'Seguimiento de la propuesta',t:'¡Hola {nombre}! 😊 ¿Has podido ver la propuesta de vuestro viaje «{viaje}»? Si quieres cambiar algo o tienes cualquier duda, dime y lo ajustamos. Un abrazo, {firma}'},
   caduca:{l:'El precio caduca pronto',t:'¡Hola {nombre}! ✨ Te recuerdo que el precio de la propuesta «{viaje}» está garantizado hasta el {validez}. Si queréis reservar, avísame antes de esa fecha para asegurarlo. Un abrazo, {firma}'},
@@ -2372,7 +2380,7 @@ function paymentText(q){const total=calc(q).total,dep=depositOf(total,q.firstCan
 const USA_DEST=['wdw','uor','dlr','dcl','aulani'];
 function defaultTasks(q){const s=q.startDate,e=q.endDate||q.startDate,d=q.dest,t=todayISO(),T=[];
   const add=(text,due,msg)=>T.push({id:uid(),text,due:due&&due<t?t:(due||''),done:false,msg:msg||''});
-  add('Enviar al cliente la confirmación de la reserva',t);
+  add('Enviar al cliente la confirmación de la reserva',t,'confirmacion');
   if(s)add('Revisar el DNI o pasaporte de todos los viajeros',addDays(s,-60));
   if(USA_DEST.includes(d)&&s)add('Comprobar que todos los viajeros tienen la ESTA aprobada',addDays(s,-30));
   if(['dlp','wdw','dlr','tdr'].includes(d)&&s)add('Reservar los restaurantes',addDays(s,-60));
@@ -2421,7 +2429,7 @@ function tabBook(q){
       <label class="tchk"><input type="checkbox" data-b="tasks.${i}.done" data-chk ${x.done?'checked':''}></label>
       <input class="in" data-b="tasks.${i}.text" value="${esc(x.text)}" placeholder="Tarea">
       <input class="in tdate" type="date" data-b="tasks.${i}.due" value="${esc(x.due||'')}">
-      ${x.msg&&clientOf(q)?`<a class="ib" href="${esc(waLink(clientOf(q)?.phone,fillMsg(x.msg,q)))}" target="_blank" rel="noopener" title="Enviar mensaje por WhatsApp">${ic('chat')}</a>`:''}
+      ${taskMsg(x)&&clientOf(q)?`<a class="ib" href="${esc(waLink(clientOf(q)?.phone,fillMsg(taskMsg(x),q)))}" target="_blank" rel="noopener" title="Enviar mensaje por WhatsApp">${ic('chat')}</a>`:''}
       <button class="ib red" data-act="delrow" data-sec="tasks" data-i="${i}" title="Eliminar">${ic('trash')}</button></div>`).join('');
   return`${condLine(q)}${acc?'':`<div class="card" style="margin-bottom:18px;background:#fffaf0;border-color:var(--goldL)">Esta cotización aún no está aceptada. Cuando el cliente diga que sí, cambia el <b>Estado</b> a <b>Aceptada</b> en «Datos generales» y se crearán solos el plan de pagos y la lista de tareas.</div>${acCard(q)}`}
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Pagos del cliente a ${esc(hostAg())}<span style="flex:1"></span>
@@ -2441,6 +2449,7 @@ function tabBook(q){
      <button class="btn sm" data-act="taskdefaults">${(q.tasks||[]).length?'Añadir las tareas típicas que falten':'Crear tareas típicas'}</button><button class="btn sm pri" data-act="taskadd">${ic('plus')}Añadir tarea</button></h3>
      ${tasks||'<div class="hint">Sin tareas. «Crear tareas típicas» prepara la lista según el destino y las fechas: restaurantes, documentación, check-in, mensajes…</div>'}</div>
   ${acc?portalCard(q)+planCard(q)+welcomeCard(q)+cdCard(q):''}
+  ${qFilesCard(q)}
   <div style="margin-bottom:18px">
    <div class="card"><h3>Documentación de viaje</h3><div class="grid">${F({l:'Localizadores para el cliente (uno por línea; salen en la documentación)',t:'textarea',rows:5,ph:'Hotel Disney: 12345678\nVueling: ABC123\nSeguro: 52M004'},'bookingRefs',q.bookingRefs)}</div>
      <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 12px">PDF para entregar al cliente antes de salir: vuelos, hotel, entradas, restaurantes e itinerario, con los localizadores y tu contacto. Sin precios ni condiciones.</p>
@@ -2512,7 +2521,7 @@ function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='pay'){const txt=fillMsg('pago',q,{pay:a.x});return`<div class="av ${cls}"><div class="avi">💶</div><div class="avt"><b>Pago del cliente: ${money(num(a.x.amount),q.currency)} · ${esc(a.x.concept||'Pago')}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
     <div class="avb"><button class="btn sm pri" data-act="avpaid" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Pagado</button><a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Recordar</a></div></div>`}
   return`<div class="av ${cls}"><div class="avi">✅</div><div class="avt"><b>${esc(a.x.text)}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
-    <div class="avb"><button class="btn sm pri" data-act="avdone" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Hecho</button>${a.x.msg&&clientOf(q)?`<a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,fillMsg(a.x.msg,q)))}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a>`:''}</div></div>`}
+    <div class="avb"><button class="btn sm pri" data-act="avdone" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Hecho</button>${taskMsg(a.x)==='confirmacion'?qFiles(q.id).filter(f=>!f.agency).slice(-1).map(f=>`<button class="btn sm" data-act="qfshare" data-id="${f.id}">${ic('share')}Enviar PDF</button>`).join(''):''}${taskMsg(a.x)&&clientOf(q)?`<a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,fillMsg(taskMsg(a.x),q)))}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a>`:''}</div></div>`}
 
 /* ---------- Inicio: avisos + resumen del negocio ---------- */
 let homeYear=new Date().getFullYear();
@@ -2666,6 +2675,34 @@ function cancelCard(q){if(!(q.cancel||[]).length)return'';const t=todayISO(),cur
 
 /* ---- Copia de seguridad ---- */
 function backupDue(){const s=S.settings;if(SYNC.on&&SYNC.lastOk&&!SYNC.lastErr&&SYNC.lastOk.slice(0,10)>addDays(todayISO(),-7))return false;return S.quotes.length>0&&(!s.lastBackup||s.lastBackup<=addDays(todayISO(),-7))}
+
+/* ---------- Documentos guardados de cada reserva (confirmación de Touring Club, bonos, entradas) ----------
+   Se guardan solo en este dispositivo (no van en la copia de Google Drive: pesan demasiado). */
+let QFILES=[];
+const AGENCY_RE=/COMISI[ÓO]N|TOTAL A PAGAR POR LA AGENCIA/i;
+const taskMsg=x=>x.msg||(/^Enviar al cliente la confirmaci/.test(x.text||'')?'confirmacion':'');
+const ibAgency=r=>!!(r&&(r.commission>0||r.agencyTotal>0));
+const qFiles=qid=>QFILES.filter(f=>f.qid===qid).sort((a,b)=>a.added.localeCompare(b.added));
+async function fileSave(qid,file,src,agency){const data=await file.arrayBuffer();
+  const o={id:uid(),qid,name:file.name||'documento.pdf',type:file.type||'application/pdf',added:new Date().toISOString(),src,agency:!!agency,size:data.byteLength,data};
+  await DB.put('files',o);QFILES.push(o);return o}
+async function fileDel(o){await DB.del('files',o.id);QFILES=QFILES.filter(x=>x!==o)}
+const fileObj=o=>new File([o.data],o.name,{type:o.type});
+async function fileShare(o){const f=fileObj(o);
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:o.name})}catch(_){}}
+  else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=o.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),3000);toast('Tu navegador no permite compartir directamente: se ha descargado el documento')}}
+function fileView(o){const u=URL.createObjectURL(new Blob([o.data],{type:o.type}));const w=window.open(u,'_blank');if(!w)location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000)}
+const fSize=n=>n>1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function qFileRow(f,withRef){const q=withRef?S.quotes.find(x=>x.id===f.qid):null;
+  return`<div class="mrow" style="align-items:flex-start"><div style="flex:1;min-width:0"><b style="word-break:break-word">${esc(f.name)}</b><div class="muted" style="font-size:12.5px">${q?esc(q.title||q.ref)+' · ':''}${f.src==='iberotours'?'Importado de Iberotours':'Añadido'} el ${fD(f.added.slice(0,10))} · ${fSize(f.size)}</div>
+    ${f.agency?'<div class="hint" style="margin:6px 0 0;color:#8a5a00">Incluye tu comisión y el total que paga la agencia: no se lo envíes al cliente tal cual. Si Touring Club te da una versión para el cliente, sin comisión, añádela aquí.</div>':''}</div>
+    <div class="mbtns"><button class="btn sm${f.agency?'':' pri'}" data-act="qfshare" data-id="${f.id}">${ic('share')}Compartir</button><button class="btn sm" data-act="qfview" data-id="${f.id}">${ic('eye')}Ver</button>${withRef?'':`<button class="ib red" data-act="qfdel" data-id="${f.id}" title="Quitar">${ic('trash')}</button>`}</div></div>`}
+function qFilesCard(q){const L=qFiles(q.id);
+  return`<div class="card" style="margin-bottom:18px"><h3>Documentos de la reserva</h3>
+    <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">Guarda aquí la confirmación de Touring Club, los bonos o las entradas para enviárselos al cliente cuando quieras. La proforma de Iberotours se guarda sola al importarla. Los documentos se quedan en este dispositivo; no van en la copia de Google Drive.</p>
+    ${L.map(f=>qFileRow(f,false)).join('')}<button class="btn" data-act="qfadd" style="margin-top:${L.length?10:0}px">${ic('plus')}Añadir documento</button></div>`}
+function clientFilesBox(c){const ids=new Set(S.quotes.filter(q=>q.clientId===c.id).map(q=>q.id)),L=QFILES.filter(f=>ids.has(f.qid)).sort((a,b)=>b.added.localeCompare(a.added));
+  if(!L.length)return'';return`<details class="docs" open><summary>Documentos de sus reservas (${L.length})</summary>${L.map(f=>qFileRow(f,true)).join('')}</details>`}
 
 /* ================= v3.0: galería de imágenes, varias opciones, plantillas, buscador, calendario y promociones ================= */
 
@@ -3393,7 +3430,7 @@ let syncMute=0,syncTimer=null;
 async function syncLoad(){const r=await DB.get('meta','sync');if(r)Object.assign(SYNC,r.value,{busy:false})}
 function syncSaveState(){const {busy,...v}=SYNC;syncMute++;return DB.put('meta',{key:'sync',value:v}).finally(()=>syncMute--)}
 // Cualquier cambio guardado marca que hay que subir los datos
-(function(){for(const fn of ['put','del','clear']){const orig=DB[fn].bind(DB);DB[fn]=function(s,v){const r=orig(s,v);if(!syncMute&&!(s==='meta'&&v&&(v.key==='sync'||v===`sync`)))syncDirty();return r}}})();
+(function(){for(const fn of ['put','del','clear']){const orig=DB[fn].bind(DB);DB[fn]=function(s,v){const r=orig(s,v);if(!syncMute&&s!=='files'&&!(s==='meta'&&v&&(v.key==='sync'||v===`sync`)))syncDirty();return r}}})();
 function syncDirty(){if(!SYNC.on)return;if(!SYNC.dirty){SYNC.dirty=true;syncSaveState()}clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncUp(),15000)}
 const syncUrl=extra=>{const s=S.settings;return s.formsUrl.trim()+(s.formsUrl.includes('?')?'&':'?')+'k='+encodeURIComponent(s.formsKey.trim())+'&t='+Date.now()+(extra||'')};
 const syncReady=()=>!!(S.settings.formsUrl&&S.settings.formsKey);
@@ -4328,6 +4365,7 @@ function condLine(q){if(!q.condOk)return'';const d=new Date(q.condOk.ts);
 /* ================= Arranque ================= */
 (async function init(){
   try{await DB.open()}catch(e){document.body.innerHTML='<p style="padding:40px">No se pudo abrir el almacenamiento local de este navegador.</p>';return}
+  try{QFILES=await DB.all('files')}catch(e){QFILES=[]}
   const st=await DB.get('meta','settings');if(st)S.settings={...clone(DEFAULT_SETTINGS),...st.value};
   if(['Depósito del 30 % para confirmar la reserva. Resto 45 días antes de la salida.','Depósito para confirmar la reserva (100 € o el 50 % del total, según los gastos de cancelación), a abonar en el momento de reservar (como máximo en 24 horas). Resto del importe 5 semanas antes de la salida. No se admiten pagos fraccionados.'].includes(S.settings.defaultPayment)){S.settings.defaultPayment=DEFAULT_SETTINGS.defaultPayment;saveSettings()}
   S.quotes=(await DB.all('quotes')).map(q=>{const had=has(q.commission)&&!(q.coms||[]).length;migrate(q);if(had)DB.put('quotes',clone(q));return q});
