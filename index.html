@@ -452,7 +452,7 @@ const DESTS={
   otro:{l:'Otro destino',cur:'',parks:[]},
 };
 const OCCASIONS=['','Primera visita','Cumpleaños','Luna de miel','Aniversario','Viaje en familia','Viaje de amigos','Pedida de mano','Sorpresa','Fin de curso'];
-const APP_V='3.22';
+const APP_V='3.23';
 const DLP_CAL='https://www.disneylandparis.com/es-es/';
 const dlpBtn=(cls='')=>`<a class="btn ${cls}" href="${DLP_CAL}" target="_blank" rel="noopener" title="Abre la app de Disneyland París si la tienes instalada; si no, su web">${ic('cal')}Calendario Disneyland París</a>`;
 let S={quotes:[],clients:[],settings:clone(DEFAULT_SETTINGS),cur:null,collapsed:new Set()};
@@ -1308,6 +1308,10 @@ main.addEventListener('click',async e=>{
       if(a==='traveldl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
         if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('documentos',q)})}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
       catch(err){t.remove();console.error(err);toast('No se pudo generar el PDF')}break}
+    case'appgdl':case'appgshare':{const qq=S.cur&&S.cur.id===b.dataset.q?S.cur:S.quotes.find(x=>x.id===b.dataset.q);if(!qq)return;const t=toastBusy('Generando la guía de la app…');try{if(S.cur)await flush();const p=await makeAppGuide(qq);t.remove();
+      if(a==='appgdl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
+        if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('appguia',qq)});qq.appGuideSent=todayISO();if(S.cur===qq)touch();else await DB.put('quotes',clone(qq));render()}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
+      catch(err){t.remove();console.error(err);toast('No se pudo generar la guía')}break}
     case'welcomedl':case'welcomeshare':{const t=toastBusy('Generando la guía de bienvenida…');try{await flush();const p=await makeWelcome(q);t.remove();
       if(a==='welcomedl')downloadPDF(p);else{const file=new File([p.blob],p.name,{type:'application/pdf'});
         if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:p.name,text:fillMsg('guia',q)});q.welcomeSent=todayISO();touch();render()}catch(err){if(err.name!=='AbortError')downloadPDF(p)}}else downloadPDF(p)}}
@@ -2307,6 +2311,7 @@ const MSG_DEF={
   aceptar:{l:'Enlace para aceptar el presupuesto',t:'¡Hola {nombre}! ✨ Aquí tienes el resumen de vuestro viaje «{viaje}». Si os encaja, podéis confirmármelo desde el mismo enlace con un clic, o contarme vuestras dudas: {enlace} Un abrazo, {firma}'},
   portal:{l:'Portal del viaje',t:'¡Hola {nombre}! ✨ Aquí tienes todo vuestro viaje a {destino} en un solo enlace: cuenta atrás, resumen, vuelos, plan de cada día, pagos y tareas. Guárdalo en la pantalla de inicio del móvil y lo tendrás siempre a mano: {enlace} Un abrazo, {firma}'},
   plan:{l:'Plan día a día',t:'¡Hola {nombre}! ✨ Os envío el plan día a día de vuestro viaje a {destino}, con lo que os recomiendo hacer cada mañana, tarde y noche. Es orientativo: cambiad lo que queráis. Un abrazo, {firma}'},
+  appguia:{l:'Guía de la app de Disney',t:'¡Hola {nombre}! ✨ Te envío una guía paso a paso para instalar la app de Disney y vincular vuestra reserva. Así tendréis todo el viaje en el móvil: entradas, tiempos de espera, restaurantes… Si os surge cualquier duda al hacerlo, escríbeme y lo vemos juntos. Un abrazo, {firma}'},
   confirmacion:{l:'Confirmación de la reserva',t:'¡Hola {nombre}! ✨ ¡Ya está confirmada vuestra reserva para {destino}! Te envío el documento de confirmación con todos los detalles. Revisa que los nombres y las fechas estén bien y, si ves algo que no cuadra, dímelo. ¡Empieza la cuenta atrás! Un abrazo, {firma}'},
   propuesta:{l:'Enviar la propuesta',t:'¡Hola {nombre}! ✨ Te envío la propuesta de vuestro viaje «{viaje}» ({fechas}). Precio total: {total}. Cualquier duda, aquí estoy. Un abrazo, {firma}'},
   seguimiento:{l:'Seguimiento de la propuesta',t:'¡Hola {nombre}! 😊 ¿Has podido ver la propuesta de vuestro viaje «{viaje}»? Si quieres cambiar algo o tienes cualquier duda, dime y lo ajustamos. Un abrazo, {firma}'},
@@ -2384,7 +2389,7 @@ function defaultTasks(q){const s=q.startDate,e=q.endDate||q.startDate,d=q.dest,t
   if(s)add('Revisar el DNI o pasaporte de todos los viajeros',addDays(s,-60));
   if(USA_DEST.includes(d)&&s)add('Comprobar que todos los viajeros tienen la ESTA aprobada',addDays(s,-30));
   if(['dlp','wdw','dlr','tdr'].includes(d)&&s)add('Reservar los restaurantes',addDays(s,-60));
-  if(['dlp','wdw','dlr','dcl'].includes(d)&&s)add('Ayudar al cliente a instalar la app de Disney y vincular la reserva y las entradas',addDays(s,-30));
+  if(['dlp','wdw','dlr','dcl'].includes(d)&&s)add('Ayudar al cliente a instalar la app de Disney y vincular la reserva y las entradas',addDays(s,-30),'appguia');
   if(d==='wdw'&&s)add('Reservar Lightning Lane',addDays(s,-7));
   if(d==='dcl'&&s){add('Reservar excursiones y actividades del crucero',addDays(s,-60));add('Completar el check-in online del crucero',addDays(s,-30))}
   if((q.flights||[]).length&&s)add('Hacer el check-in online de los vuelos',addDays(s,-2));
@@ -2429,7 +2434,7 @@ function tabBook(q){
       <label class="tchk"><input type="checkbox" data-b="tasks.${i}.done" data-chk ${x.done?'checked':''}></label>
       <input class="in" data-b="tasks.${i}.text" value="${esc(x.text)}" placeholder="Tarea">
       <input class="in tdate" type="date" data-b="tasks.${i}.due" value="${esc(x.due||'')}">
-      ${taskMsg(x)&&clientOf(q)?`<a class="ib" href="${esc(waLink(clientOf(q)?.phone,fillMsg(taskMsg(x),q)))}" target="_blank" rel="noopener" title="Enviar mensaje por WhatsApp">${ic('chat')}</a>`:''}
+      ${taskMsg(x)==='appguia'&&appGuideOk(q)?`<button class="ib" data-act="appgshare" data-q="${q.id}" title="Compartir la guía de la app">${ic('share')}</button>`:''}${taskMsg(x)&&clientOf(q)?`<a class="ib" href="${esc(waLink(clientOf(q)?.phone,fillMsg(taskMsg(x),q)))}" target="_blank" rel="noopener" title="Enviar mensaje por WhatsApp">${ic('chat')}</a>`:''}
       <button class="ib red" data-act="delrow" data-sec="tasks" data-i="${i}" title="Eliminar">${ic('trash')}</button></div>`).join('');
   return`${condLine(q)}${acc?'':`<div class="card" style="margin-bottom:18px;background:#fffaf0;border-color:var(--goldL)">Esta cotización aún no está aceptada. Cuando el cliente diga que sí, cambia el <b>Estado</b> a <b>Aceptada</b> en «Datos generales» y se crearán solos el plan de pagos y la lista de tareas.</div>${acCard(q)}`}
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Pagos del cliente a ${esc(hostAg())}<span style="flex:1"></span>
@@ -2448,7 +2453,7 @@ function tabBook(q){
   <div class="card" style="margin-bottom:18px"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Lista de tareas<span style="flex:1"></span>
      <button class="btn sm" data-act="taskdefaults">${(q.tasks||[]).length?'Añadir las tareas típicas que falten':'Crear tareas típicas'}</button><button class="btn sm pri" data-act="taskadd">${ic('plus')}Añadir tarea</button></h3>
      ${tasks||'<div class="hint">Sin tareas. «Crear tareas típicas» prepara la lista según el destino y las fechas: restaurantes, documentación, check-in, mensajes…</div>'}</div>
-  ${acc?portalCard(q)+planCard(q)+welcomeCard(q)+cdCard(q):''}
+  ${acc?portalCard(q)+planCard(q)+welcomeCard(q)+appGuideCard(q)+cdCard(q):''}
   ${qFilesCard(q)}
   <div style="margin-bottom:18px">
    <div class="card"><h3>Documentación de viaje</h3><div class="grid">${F({l:'Localizadores para el cliente (uno por línea; salen en la documentación)',t:'textarea',rows:5,ph:'Hotel Disney: 12345678\nVueling: ABC123\nSeguro: 52M004'},'bookingRefs',q.bookingRefs)}</div>
@@ -2521,7 +2526,7 @@ function avisoRow(a){const t=todayISO(),cls=a.due<t?'late':a.due===t?'today':'';
   if(a.k==='pay'){const txt=fillMsg('pago',q,{pay:a.x});return`<div class="av ${cls}"><div class="avi">💶</div><div class="avt"><b>Pago del cliente: ${money(num(a.x.amount),q.currency)} · ${esc(a.x.concept||'Pago')}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
     <div class="avb"><button class="btn sm pri" data-act="avpaid" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Pagado</button><a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,txt))}" target="_blank" rel="noopener">${ic('chat')}Recordar</a></div></div>`}
   return`<div class="av ${cls}"><div class="avi">✅</div><div class="avt"><b>${esc(a.x.text)}</b>${head}</div><div class="avw">${whenTxt(a.due)}</div>
-    <div class="avb"><button class="btn sm pri" data-act="avdone" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Hecho</button>${taskMsg(a.x)==='confirmacion'?qFiles(q.id).filter(f=>!f.agency).slice(-1).map(f=>`<button class="btn sm" data-act="qfshare" data-id="${f.id}">${ic('share')}Enviar PDF</button>`).join(''):''}${taskMsg(a.x)&&clientOf(q)?`<a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,fillMsg(taskMsg(a.x),q)))}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a>`:''}</div></div>`}
+    <div class="avb"><button class="btn sm pri" data-act="avdone" data-q="${q.id}" data-id="${a.x.id}">${ic('check')}Hecho</button>${taskMsg(a.x)==='appguia'&&appGuideOk(q)?`<button class="btn sm" data-act="appgshare" data-q="${q.id}">${ic('share')}Enviar guía</button>`:''}${taskMsg(a.x)==='confirmacion'?qFiles(q.id).filter(f=>!f.agency).slice(-1).map(f=>`<button class="btn sm" data-act="qfshare" data-id="${f.id}">${ic('share')}Enviar PDF</button>`).join(''):''}${taskMsg(a.x)&&clientOf(q)?`<a class="btn sm wa" href="${esc(waLink(clientOf(q)?.phone,fillMsg(taskMsg(a.x),q)))}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a>`:''}</div></div>`}
 
 /* ---------- Inicio: avisos + resumen del negocio ---------- */
 let homeYear=new Date().getFullYear();
@@ -2680,7 +2685,7 @@ function backupDue(){const s=S.settings;if(SYNC.on&&SYNC.lastOk&&!SYNC.lastErr&&
    Se guardan solo en este dispositivo (no van en la copia de Google Drive: pesan demasiado). */
 let QFILES=[];
 const AGENCY_RE=/COMISI[ÓO]N|TOTAL A PAGAR POR LA AGENCIA/i;
-const taskMsg=x=>x.msg||(/^Enviar al cliente la confirmaci/.test(x.text||'')?'confirmacion':'');
+const taskMsg=x=>x.msg||(/^Enviar al cliente la confirmaci/.test(x.text||'')?'confirmacion':/^Ayudar al cliente a instalar la app/.test(x.text||'')?'appguia':'');
 const ibAgency=r=>!!(r&&(r.commission>0||r.agencyTotal>0));
 const qFiles=qid=>QFILES.filter(f=>f.qid===qid).sort((a,b)=>a.added.localeCompare(b.added));
 async function fileSave(qid,file,src,agency){const data=await file.arrayBuffer();
@@ -4361,6 +4366,75 @@ async function makePlan(q){const dd=await planDoc(q);const blob=await new Promis
 /* Registro de condiciones aceptadas online */
 function condLine(q){if(!q.condOk)return'';const d=new Date(q.condOk.ts);
   return`<div class="card" style="margin-bottom:18px;background:#f2f8f3;border-color:#a9cdb1"><b style="color:#2f6b3d">✓ ${esc(clientName(q)||'El cliente')} aceptó online la forma de pago y las condiciones</b><div class="muted" style="font-size:13px;margin-top:4px">El ${fD(isoD(d))} a las ${d.toTimeString().slice(0,5)}, al aceptar el presupuesto desde su enlace. Queda guardado en esta reserva.</div></div>`}
+
+/* ================= Guía de la app de Disney (instalar y vincular la reserva) ================= */
+const APPG={
+  dlp:{app:'Disneyland® Paris',web:'disneylandparis.com',steps:[
+    ['Descargad la app','Buscad «Disneyland Paris» en la App Store (iPhone) o en Google Play (Android). Es la app oficial y es gratuita. Instaladla en el móvil de la persona que va a llevar las entradas, y si queréis, también en el de los demás adultos.'],
+    ['Cread vuestra cuenta Disney','Abrid la app y elegid crear una cuenta (o iniciad sesión si ya tenéis una de Disney). Necesitaréis un correo electrónico y una contraseña. Revisad vuestro correo: a veces hay que confirmar la cuenta con un enlace.'],
+    ['Vinculad la reserva','Entrad en el apartado de vuestra cuenta, en «Mis reservas» o «Mis entradas y pases», y elegid la opción de vincular o añadir una reserva. Escribid el número de reserva y el apellido del titular, exactamente como aparecen en la confirmación.'],
+    ['Las entradas','Si vuestra reserva es de hotel con entradas, las entradas aparecen solas en la app unos días antes de la llegada (normalmente una semana antes). Si tenéis entradas sueltas, añadidlas en «Mis entradas y pases» escaneando el código o escribiendo su número.'],
+    ['Añadid a toda la familia','Comprobad que aparecen todos los viajeros. Así podréis ver y usar todas las entradas desde un mismo móvil.']],
+   uses:['Mapa de los parques y tiempos de espera de las atracciones','Horarios de espectáculos, desfiles y encuentros con personajes','Vuestras reservas de restaurantes','Disney Premier Access y fotos de Disney PhotoPass, si los contratáis','Vuestras entradas para entrar al parque con el móvil']},
+  wdw:{app:'My Disney Experience',web:'disneyworld.disney.go.com',steps:[
+    ['Descargad la app','Buscad «My Disney Experience» en la App Store o en Google Play. Es la app oficial de Walt Disney World y es gratuita. Ojo: no es la app «Disneyland», que es la de California.'],
+    ['Cread vuestra cuenta Disney','Abrid la app y cread vuestra cuenta (o iniciad sesión si ya tenéis una de Disney). Necesitaréis un correo y una contraseña. Puede que tengáis que confirmar la cuenta desde el enlace que os llega al correo.'],
+    ['Vinculad la reserva del hotel','Abrid el menú de la app (las tres rayitas) y buscad la opción para vincular una reserva de hotel. Escribid el número de confirmación y el apellido del titular, tal como aparecen en la confirmación.'],
+    ['Vinculad las entradas','En el apartado de entradas y pases («Tickets and Passes»), elegid vincular entradas y escribid el número de confirmación o el número de la entrada.'],
+    ['Familia y amigos','Añadid a todos los viajeros a vuestro grupo. Así podréis gestionar las entradas, los Lightning Lane y las reservas de restaurantes de todos desde un solo móvil.']],
+   uses:['Mapa de los parques y tiempos de espera','Reservas de restaurantes y pedidos de comida desde el móvil (Mobile Order)','Lightning Lane, si lo contratáis','Vuestras entradas en el móvil (MagicMobile) o vinculadas a una MagicBand','Fotos de Disney PhotoPass'],
+   tip:'Si la reserva no aparece en la app, probad a vincularla desde la web disneyworld.disney.go.com con la misma cuenta: después aparecerá también en el móvil.'},
+  dlr:{app:'Disneyland',web:'disneyland.disney.go.com',steps:[
+    ['Descargad la app','Buscad «Disneyland» en la App Store o en Google Play. Es la app oficial de Disneyland Resort en California y es gratuita.'],
+    ['Cread vuestra cuenta Disney','Abrid la app y cread vuestra cuenta (o iniciad sesión si ya tenéis una). Necesitaréis un correo y una contraseña.'],
+    ['Vinculad las entradas','En el apartado de entradas y pases, elegid vincular entradas y escribid el número de confirmación o escanead el código de cada entrada.'],
+    ['Vinculad el hotel','Si os alojáis en un hotel Disney, buscad en el menú la opción para vincular una reserva de hotel con el número de confirmación y el apellido del titular.'],
+    ['Familia y amigos','Añadid a todos los viajeros para tener todas las entradas y reservas en un mismo móvil.']],
+   uses:['Mapa y tiempos de espera','Lightning Lane, si lo contratáis','Pedidos de comida desde el móvil','Reservas de restaurantes','Vuestras entradas en el móvil']},
+  dcl:{app:'Disney Cruise Line Navigator',web:'disneycruise.disney.go.com',steps:[
+    ['Descargad la app','Buscad «Disney Cruise Line Navigator» en la App Store o en Google Play. Es gratuita. Descargadla en casa, antes de embarcar.'],
+    ['Iniciad sesión','Entrad con vuestra cuenta Disney (o cread una). Usad la misma cuenta con la que vinculéis la reserva del crucero.'],
+    ['Vinculad la reserva','Añadid vuestra reserva con el número de reserva del crucero y los datos del titular, tal como aparecen en la confirmación.'],
+    ['Check-in online','Cuando se abra el check-in online, completadlo con los datos y el pasaporte de todos. Yo os aviso de la fecha.'],
+    ['A bordo','Conectad el móvil a la wifi del barco. La app funciona a bordo sin contratar paquete de internet.']],
+   uses:['Programa diario de actividades y espectáculos','Horarios y menús de los restaurantes','Chat con vuestro grupo a bordo','Vuestro plan del crucero y las reservas de excursiones y actividades']}};
+const appGuideOk=q=>!!APPG[q.dest];
+async function appDoc(q){const s=S.settings,G=APPG[q.dest],cl=clientOf(q),first=(cl?.name||'').split(' ')[0],logo=s.logo||ASSETS.logoH;
+  const destL=q.destination||DESTS[q.dest]?.l||'';
+  const refs=String(q.bookingRefs||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const content=[
+    {image:logo,fit:[190,60],alignment:'center',margin:[0,0,0,16]},
+    {text:('Guía de la app · '+destL).toUpperCase(),font:'Caps',fontSize:8.5,characterSpacing:2,color:PC.gold,alignment:'center'},
+    {text:'Cómo instalar la app de Disney y vincular vuestra reserva',font:'Serif',bold:true,fontSize:24,color:PC.bur,alignment:'center',lineHeight:.95,margin:[24,10,24,8]},
+    {text:(first?first+', ':'')+`con la app «${G.app}» tendréis todo vuestro viaje en el móvil. Seguid estos pasos con calma; os llevará unos diez minutos.`,fontSize:10,alignment:'center',color:'#5E5650',margin:[30,0,30,18]},
+    card([{text:'ANTES DE EMPEZAR, TENED A MANO',font:'Caps',fontSize:7.5,color:PC.gold,characterSpacing:1,margin:[0,0,0,6]},
+      bulletList(['El móvil con la última versión del sistema y conexión a internet','Un correo electrónico y una contraseña para la cuenta Disney',
+        refs.length?'Vuestro número de reserva (abajo lo tenéis)':'Vuestro número de reserva: aparece en la confirmación que os he enviado',
+        'El nombre y apellido del titular de la reserva'+(cl?.name?': '+cl.name:'')],true),
+      refs.length?{margin:[0,6,0,0],stack:[{text:'VUESTROS LOCALIZADORES',font:'Caps',fontSize:7,color:PC.gold,characterSpacing:1,margin:[0,0,0,3]},...refs.map(r=>({text:r,bold:true,fontSize:10,margin:[0,0,0,2]}))]}:null,
+      {text:'Usad el número de reserva de Disney que aparece en la confirmación, no el de la agencia. Si no sabéis cuál es, preguntadme.',fontSize:8.3,color:PC.muted,margin:[0,6,0,0]}].filter(Boolean),{fill:PC.soft}),
+    secTitle('01','Paso a paso'),
+    ...G.steps.map(([t,d],i)=>({unbreakable:true,columns:[{text:String(i+1),font:'Serif',bold:true,fontSize:22,color:PC.gold,width:30},{stack:[{text:t,font:'Serif',bold:true,fontSize:13,color:PC.bur},{text:d,fontSize:9.4,margin:[0,2,0,0]}],width:'*'}],margin:[0,0,0,11]})),
+    G.tip?card([{text:'SI NO APARECE',font:'Caps',fontSize:7.5,color:PC.gold,characterSpacing:1,margin:[0,0,0,4]},{text:G.tip,fontSize:9}]):null,
+    {unbreakable:true,stack:[secTitle('02','Qué podréis hacer con la app'),bulletList(G.uses,true)]},
+    {text:'Los nombres de los menús pueden cambiar un poco cuando Disney actualiza la app. Si algo no coincide con esta guía, escribidme.',fontSize:8.2,italics:true,color:PC.muted,margin:[0,8,0,0]},
+    {unbreakable:true,margin:[0,22,0,0],stack:[card([
+      {text:'¿Alguna duda? Escribidme',font:'Serif',bold:true,fontSize:18,color:PC.bur,alignment:'center'},
+      {text:'Si algo no os funciona o no encontráis una opción, no os preocupéis: escribidme y lo resolvemos juntos.',fontSize:9.3,alignment:'center',margin:[10,4,10,8]},
+      kvGrid([['WhatsApp',s.phone||'+34 675 88 47 19'],['Email',s.email],['Instagram',s.instagram||'@magicbysoraya']].filter(x=>has(x[1])),3),
+      {text:'Escribirme por WhatsApp',link:'https://wa.me/'+(waNum(s.phone)||'34675884719')+'?text='+encodeURIComponent('¡Hola Soraya! Tengo una duda con la app de Disney'),font:'Caps',fontSize:9,characterSpacing:1.2,color:PC.bur,decoration:'underline',alignment:'center',margin:[0,10,0,0]}],{fill:PC.soft}),
+      {image:ASSETS.mono,fit:[60,30],alignment:'center',margin:[0,12,0,0]}]}].filter(Boolean);
+  return{pageSize:'A4',pageMargins:[MX,56,MX,58],info:{title:'Guía de la app de Disney · '+(q.title||''),author:s.agencyName},
+    defaultStyle:{font:'Sans',fontSize:9.3,lineHeight:1.3,color:PC.ink},
+    background:()=>[{canvas:[{type:'rect',x:0,y:0,w:PW,h:PH,color:'#FFFDFA'}]}],
+    footer:(p,c)=>({margin:[MX,16,MX,0],stack:[{canvas:[{type:'line',x1:0,y1:0,x2:CW,y2:0,lineWidth:.5,lineColor:PC.goldL}]},{columns:[{text:[s.agencyName,s.tagline].filter(has).join(' · ').toUpperCase(),font:'Caps',fontSize:6.6,color:PC.gold,characterSpacing:1.2},{text:`${p} / ${c}`,alignment:'right',fontSize:7.5,color:PC.muted}],margin:[0,6,0,0]}]}),
+    content}}
+async function makeAppGuide(q){const dd=await appDoc(q);const blob=await new Promise((res,rej)=>{try{pdfMake.createPdf(dd).getBlob(res)}catch(e){rej(e)}});
+  const name=`Guía de la app de Disney - ${q.title||q.ref}${clientName(q)?' - '+clientName(q):''}`.replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf';
+  return{blob,name,url:URL.createObjectURL(blob)}}
+function appGuideCard(q){if(!appGuideOk(q))return'';return`<div class="card" style="margin-bottom:18px"><h3>Guía de la app de Disney</h3>
+  <p class="muted" style="font-size:13px;line-height:1.5;margin:0 0 12px">PDF paso a paso para que el cliente instale la app «${esc(APPG[q.dest].app)}», cree su cuenta y vincule la reserva y las entradas. Incluye los localizadores de «Documentación de viaje» y tu contacto por si tiene dudas.</p>
+  <button class="btn" data-act="appgdl" data-q="${q.id}">${ic('pdf')}Descargar</button> <button class="btn pri" data-act="appgshare" data-q="${q.id}">${ic('share')}Compartir guía</button>${q.appGuideSent?` <span class="muted" style="font-size:12.5px;margin-left:6px">${ic('check')} Enviada el ${fD(q.appGuideSent)}</span>`:''}</div>`}
 
 /* ================= Arranque ================= */
 (async function init(){
